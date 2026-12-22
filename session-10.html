@@ -61,12 +61,18 @@ code{font:500 .92em var(--mono);overflow-wrap:anywhere}
 @media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+.fx{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px clamp(16px,3vw,40px);padding:20px 0;border-top:1px solid var(--line)}.fx ul{margin:8px 0 0;padding:0;list-style:none;font-size:15px;color:var(--soft)}.fx li{margin:3px 0}.fx li b{color:var(--ink)}
+.fm{font-size:21px;line-height:1.9;margin:0;max-width:none}.wx{background:light-dark(#eef1ff,#161e4a);border-radius:10px;padding:14px 16px;align-self:start}.wx h4{margin:0 0 4px;font-size:15px;font-weight:600}.wx p{margin:0;max-width:none}.ex{font-size:17px;line-height:1.9;overflow-wrap:anywhere}.ex small{display:block;font-size:14px;line-height:1.4;color:var(--soft);margin-top:6px}.ex>b{font-size:19px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.35;margin:3px 2px}.fr>span{padding:0 5px}.fr>span+span{border-top:2px solid currentColor}.rt{display:inline-flex;align-items:stretch;vertical-align:middle}.rt>i{position:relative;width:13px;flex:none}.rt>i svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;overflow:visible}.rt>i b{position:absolute;left:-3px;top:-2px;font-size:.6em}.rt>span{border-top:2px solid currentColor;padding:0 3px}.fx sup,.fx sub{line-height:0;font-size:.72em}
+@media(max-width:640px){.fx{grid-template-columns:1fr}.fm{font-size:19px}}
 </style></head><body>
 <script>
 const META={"n":10,"id":"6B","co":"CO2","t":"RTO estimation and loss recovery","d":"Estimate retransmission timeout (RTO), implement loss-recovery mechanisms, and validate the TCP stack under packet-loss conditions in preparation for interoperability testing."};
 /* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
    A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
 const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* pieces of a formula: fraction, square root, cube root, small decimal numbers */
+const Fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`,Rt=a=>`<span class="rt"><i><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="square root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,Cb=a=>`<span class="rt cb"><i><b>3</b><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="cube root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,dec=v=>(+v.toPrecision(3)).toFixed(12).replace(/0+$/,'');
 const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
 const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
@@ -130,6 +136,11 @@ function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F
   return p}
 const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
 
+/* Formula box. One entry: [name, formula, 'symbol: meaning|symbol: meaning', s=>[[label?, numbers, result], …] or a sentence] */
+const fxSym=w=>w.split('|').map(a=>{const k=a.search(/: /);return k<0||k>70?`<li>${a}</li>`:`<li><b>${a.slice(0,k)}</b>: ${a.slice(k+2)}</li>`}).join('');
+const fxRows=r=>typeof r=='string'?`<p>${r}</p>`:r.map(a=>{const[l,e,v]=a.length==3?a:['',...a];return`<p class="ex">${l?`<small>${l}</small>`:''}${e?`<span class="eq">${e}</span> = `:''}<b>${v}</b></p>`}).join('');
+const fxBox=(F,id)=>F?`<div class="band plain steps fxs"><div class="in"><h2>${F.length>1?'The formulas':'The formula'}</h2>${F.map((x,i)=>`<div class="fx"><div><h3>${x[0]}</h3><p class="fm">${x[1]}</p><ul>${fxSym(x[2])}</ul></div><div class="wx"><h4>With your values</h4><div id="x-${id}-${i}"></div></div></div>`).join('')}</div></div>`:'';
+
 function LAB(L){
   const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
   P.forEach(p=>S[p.id]={...p.s});
@@ -138,7 +149,7 @@ function LAB(L){
 <div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
 ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
 <div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
-<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+${fxBox(L.fx?.[p.id],p.id)}<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
 <section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
 <section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
 <div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
@@ -146,7 +157,7 @@ ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play"
   function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
     SW=$('v-'+p.id).clientWidth||800;PL=[];
     p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
-    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);L.fx?.[p.id]?.forEach((x,i)=>{$(`x-${p.id}-${i}`).innerHTML=fxRows(x[3](s))});
     if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
   const stop=()=>{clearInterval(timer);timer=0};
   function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
@@ -180,7 +191,23 @@ const LO={mid:'One in the middle',last:'The last one',two:'Two in a row'},rec=s=
 const BUG={ok:'None',fix:'Timer fixed at 40 ms',novar:'Timer ignores jitter',nort:'Never sends again',dup:'Resends after 1 duplicate ACK',off:'Reassembly is off by one'},
  IM={clean:['Clean path',.03,'200 ms (floor)','Does anything work at all?'],delay:['50 ms delay',.41,'200 ms (floor)','The timer'],jit:['50 ms ± 10 ms jitter',.43,'200 ms (floor)','Does the timer stay calm?'],loss:['1% loss',.55,'200 ms, 400 ms after a repeat','Sending again'],ord:['1% loss + reordering',3.1,'200 ms, 400 ms after a repeat','The duplicate ACK rule'],mtu:['200-byte MTU',.12,'200 ms (floor)','Wrap and reassembly']};
 const gate=(b,i)=>{const x=IM[i],r={c:'Yes',t:x[1]+' s',e:'Yes',o:x[2],bad:0};if(b=='fix'){r.o='40 ms, always';if(i=='delay'||i=='jit'||i=='ord')Object.assign(r,{t:(x[1]*2.2).toFixed(1)+' s, everything sent twice',bad:1})}if(b=='novar'&&i=='jit')Object.assign(r,{o:'55 ms',t:'0.9 s, many needless resends',bad:1});if(b=='nort'&&(i=='loss'||i=='ord'))Object.assign(r,{c:'No',t:'never ends',e:'No',o:'none',bad:1});if(b=='dup'&&i=='ord')Object.assign(r,{t:'11 s, resends all the time',bad:1});if(b=='off'&&i=='mtu')Object.assign(r,{e:'No, 1 byte is wrong',bad:1});return r};
-LAB({id:'6B',title:'Timers and loss recovery',sub:'The timer, and a rehearsal for the gate',
+const FX={
+rto:[
+ ['Average round trip','SRTT = ⅞ × SRTT<sub>old</sub> + ⅛ × R','SRTT: smoothed round trip time, in ms|R: newest measured round trip, in ms. For the first sample SRTT = R',
+  s=>{const t=tr(s),l=t[s.n-1],o=t[s.n-2];return o?[[`0.875 × ${o.S.toFixed(2)} + 0.125 × ${l.x.toFixed(2)}`,l.S.toFixed(2)+' ms']]:[['First sample',l.x.toFixed(2),l.S.toFixed(2)+' ms']]}],
+ ['Variation','RTTVAR = ¾ × RTTVAR<sub>old</sub> + ¼ × |SRTT<sub>old</sub> − R|','RTTVAR: usual distance from the average, in ms. For the first sample RTTVAR = R ÷ 2|the lines “∣ ∣”: distance, always positive',
+  s=>{const t=tr(s),l=t[s.n-1],o=t[s.n-2];return o?[[`0.75 × ${o.V.toFixed(2)} + 0.25 × |${o.S.toFixed(2)} − ${l.x.toFixed(2)}|`,l.V.toFixed(2)+' ms']]:[['First sample',`${l.x.toFixed(2)} ÷ 2`,l.V.toFixed(2)+' ms']]}],
+ ['The timer','RTO = max(floor, SRTT + 4 × RTTVAR)','RTO: how long TCP waits before it sends again, in ms|floor: smallest value that is allowed, in ms|max: take the larger one',
+  s=>{const l=tr(s)[s.n-1];return[['TCP rule',`max(${s.f}, ${l.S.toFixed(2)} + 4 × ${l.V.toFixed(2)})`,l.rto.toFixed(2)+' ms'],['Simple rule, 2 × SRTT',`max(${s.f}, 2 × ${l.S.toFixed(2)})`,l.nv.toFixed(2)+' ms']]}]],
+loss:[
+ ['Time to repair','in the middle: t = RTT<br>two in a row: t = 2 × RTT, with SACK: t = RTT<br>the last one: t = max(200 ms, 3 × RTT)','RTT: round trip time, in ms|200 ms: floor of the timer|3 × RTT: typical timer value in this model',
+  s=>{const v=rec(s)[0]+' ms';return[[LO[s.l],s.l=='last'?`max(200, 3 × ${s.r})`:s.l=='two'&&!s.k?`2 × ${s.r}`:`1 × ${s.r}`,v]]}],
+ ['Compared with one round trip',`factor = ${Fr('t','RTT')}`,'factor: how many round trips the repair costs',
+  s=>[[Fr(rec(s)[0],s.r),(rec(s)[0]/s.r).toFixed(1)+' round trips']]]],
+gate:[
+ ['Healthy timer on this path','RTO = max(200, D + 4 × V)','RTO: timer, in ms|D: extra delay, in ms|V: variation, about 8 ms with ±10 ms of jitter',
+  s=>[['50 ms delay','max(200, 50 + 4 × 8)','200 ms'],['300 ms delay','max(200, 300 + 4 × 8)','332 ms']]]]};
+LAB({fx:FX,id:'6B',title:'Timers and loss recovery',sub:'The timer, and a rehearsal for the gate',
 parts:[
 {id:'rto',tab:'The timer',part:'Part 1, steps 1 to 5',h:'How long should TCP wait for an answer?',
  intro:'If no ACK comes, TCP sends again after a time called <b>RTO</b>. Too short: it sends twice for nothing. Too long: the user waits. TCP measures each round trip and keeps an average (<b>SRTT</b>) and the usual variation (<b>RTTVAR</b>). Then RTO = SRTT + 4 × RTTVAR, but at least the <b>floor</b>.',

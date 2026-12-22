@@ -61,12 +61,18 @@ code{font:500 .92em var(--mono);overflow-wrap:anywhere}
 @media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+.fx{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px clamp(16px,3vw,40px);padding:20px 0;border-top:1px solid var(--line)}.fx ul{margin:8px 0 0;padding:0;list-style:none;font-size:15px;color:var(--soft)}.fx li{margin:3px 0}.fx li b{color:var(--ink)}
+.fm{font-size:21px;line-height:1.9;margin:0;max-width:none}.wx{background:light-dark(#eef1ff,#161e4a);border-radius:10px;padding:14px 16px;align-self:start}.wx h4{margin:0 0 4px;font-size:15px;font-weight:600}.wx p{margin:0;max-width:none}.ex{font-size:17px;line-height:1.9;overflow-wrap:anywhere}.ex small{display:block;font-size:14px;line-height:1.4;color:var(--soft);margin-top:6px}.ex>b{font-size:19px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.35;margin:3px 2px}.fr>span{padding:0 5px}.fr>span+span{border-top:2px solid currentColor}.rt{display:inline-flex;align-items:stretch;vertical-align:middle}.rt>i{position:relative;width:13px;flex:none}.rt>i svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;overflow:visible}.rt>i b{position:absolute;left:-3px;top:-2px;font-size:.6em}.rt>span{border-top:2px solid currentColor;padding:0 3px}.fx sup,.fx sub{line-height:0;font-size:.72em}
+@media(max-width:640px){.fx{grid-template-columns:1fr}.fm{font-size:19px}}
 </style></head><body>
 <script>
 const META={"n":2,"id":"1B","co":"CO1","t":"Three-point capture","d":"Analyze packet captures from three points in a network path to understand packet flow and identify performance differences."};
 /* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
    A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
 const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* pieces of a formula: fraction, square root, cube root, small decimal numbers */
+const Fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`,Rt=a=>`<span class="rt"><i><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="square root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,Cb=a=>`<span class="rt cb"><i><b>3</b><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="cube root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,dec=v=>(+v.toPrecision(3)).toFixed(12).replace(/0+$/,'');
 const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
 const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
@@ -130,6 +136,11 @@ function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F
   return p}
 const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
 
+/* Formula box. One entry: [name, formula, 'symbol: meaning|symbol: meaning', s=>[[label?, numbers, result], …] or a sentence] */
+const fxSym=w=>w.split('|').map(a=>{const k=a.search(/: /);return k<0||k>70?`<li>${a}</li>`:`<li><b>${a.slice(0,k)}</b>: ${a.slice(k+2)}</li>`}).join('');
+const fxRows=r=>typeof r=='string'?`<p>${r}</p>`:r.map(a=>{const[l,e,v]=a.length==3?a:['',...a];return`<p class="ex">${l?`<small>${l}</small>`:''}${e?`<span class="eq">${e}</span> = `:''}<b>${v}</b></p>`}).join('');
+const fxBox=(F,id)=>F?`<div class="band plain steps fxs"><div class="in"><h2>${F.length>1?'The formulas':'The formula'}</h2>${F.map((x,i)=>`<div class="fx"><div><h3>${x[0]}</h3><p class="fm">${x[1]}</p><ul>${fxSym(x[2])}</ul></div><div class="wx"><h4>With your values</h4><div id="x-${id}-${i}"></div></div></div>`).join('')}</div></div>`:'';
+
 function LAB(L){
   const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
   P.forEach(p=>S[p.id]={...p.s});
@@ -138,7 +149,7 @@ function LAB(L){
 <div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
 ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
 <div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
-<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+${fxBox(L.fx?.[p.id],p.id)}<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
 <section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
 <section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
 <div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
@@ -146,7 +157,7 @@ ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play"
   function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
     SW=$('v-'+p.id).clientWidth||800;PL=[];
     p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
-    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);L.fx?.[p.id]?.forEach((x,i)=>{$(`x-${p.id}-${i}`).innerHTML=fxRows(x[3](s))});
     if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
   const stop=()=>{clearInterval(timer);timer=0};
   function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
@@ -184,7 +195,12 @@ const F=[['dst MAC','L2',['aa:01 (router)','aa:01 (router)','bb:20 (server)'],'R
 ['ports','L4',['51204 → 1883','51204 → 1883','51204 → 1883'],'Nobody','Ports belong to the two programs. Switches and routers do not touch them.'],
 ['payload','L7',['12-byte reading','12-byte reading','12-byte reading'],'Nobody','This is the message itself.']];
 const ch=i=>F[i][2][1]!==F[i][2][2],map=t=>net({d:[0,50,'Device',''],s:[33,50,'Switch',''],r:[66,50,'Router',''],v:[100,50,'Server','']},[{a:'d',b:'s',l:'Tap 1',t:t==1?'hi':''},{a:'s',b:'r',l:'Tap 2',t:t==2?'hi':''},{a:'r',b:'v',l:'Tap 3',t:t==3?'hi':''}],120,{w:1100});
-LAB({id:'1B',title:'Three-point capture',sub:'Reading a path from three probes',
+const FX={
+taps:[['TTL after each router','TTL out = TTL in − 1','TTL: “time to live”, how many more routers the packet may pass. A switch does not change it',
+  s=>s.t<3?'Between tap 1 and tap 2 there is only a switch, so the TTL stays 64. Go to tap 3 to see the router.':[['64 − 1','63']]]],
+who:[['How many routers were on the way?','routers = start TTL − received TTL','start TTL: usually 64 (Linux, macOS) or 128 (Windows)|received TTL: the value that the server sees',
+  s=>[['64 − 63','1 router']]]]};
+LAB({fx:FX,id:'1B',title:'Three-point capture',sub:'Reading a path from three probes',
 parts:[
 {id:'taps',tab:'Compare the captures',part:'Steps 1 to 5',h:'Look at one message in three places',
  intro:'A <b>capture</b> is a copy of what passes on a cable. One small sensor reading travels from the device to the server. We copied it at three places, called <b>taps</b>. The message is the same, but some fields change on the way.',

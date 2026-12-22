@@ -61,12 +61,18 @@ code{font:500 .92em var(--mono);overflow-wrap:anywhere}
 @media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+.fx{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px clamp(16px,3vw,40px);padding:20px 0;border-top:1px solid var(--line)}.fx ul{margin:8px 0 0;padding:0;list-style:none;font-size:15px;color:var(--soft)}.fx li{margin:3px 0}.fx li b{color:var(--ink)}
+.fm{font-size:21px;line-height:1.9;margin:0;max-width:none}.wx{background:light-dark(#eef1ff,#161e4a);border-radius:10px;padding:14px 16px;align-self:start}.wx h4{margin:0 0 4px;font-size:15px;font-weight:600}.wx p{margin:0;max-width:none}.ex{font-size:17px;line-height:1.9;overflow-wrap:anywhere}.ex small{display:block;font-size:14px;line-height:1.4;color:var(--soft);margin-top:6px}.ex>b{font-size:19px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.35;margin:3px 2px}.fr>span{padding:0 5px}.fr>span+span{border-top:2px solid currentColor}.rt{display:inline-flex;align-items:stretch;vertical-align:middle}.rt>i{position:relative;width:13px;flex:none}.rt>i svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;overflow:visible}.rt>i b{position:absolute;left:-3px;top:-2px;font-size:.6em}.rt>span{border-top:2px solid currentColor;padding:0 3px}.fx sup,.fx sub{line-height:0;font-size:.72em}
+@media(max-width:640px){.fx{grid-template-columns:1fr}.fm{font-size:19px}}
 </style></head><body>
 <script>
 const META={"n":19,"id":"10A","co":"CO4","t":"RF link budget, MCS ladder, and CSMA airtime analysis","d":"Calculate wireless RF link budgets, examine Modulation and Coding Scheme (MCS) rates, and analyze channel access and airtime utilization."};
 /* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
    A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
 const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* pieces of a formula: fraction, square root, cube root, small decimal numbers */
+const Fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`,Rt=a=>`<span class="rt"><i><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="square root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,Cb=a=>`<span class="rt cb"><i><b>3</b><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="cube root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,dec=v=>(+v.toPrecision(3)).toFixed(12).replace(/0+$/,'');
 const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
 const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
@@ -130,6 +136,11 @@ function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F
   return p}
 const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
 
+/* Formula box. One entry: [name, formula, 'symbol: meaning|symbol: meaning', s=>[[label?, numbers, result], …] or a sentence] */
+const fxSym=w=>w.split('|').map(a=>{const k=a.search(/: /);return k<0||k>70?`<li>${a}</li>`:`<li><b>${a.slice(0,k)}</b>: ${a.slice(k+2)}</li>`}).join('');
+const fxRows=r=>typeof r=='string'?`<p>${r}</p>`:r.map(a=>{const[l,e,v]=a.length==3?a:['',...a];return`<p class="ex">${l?`<small>${l}</small>`:''}${e?`<span class="eq">${e}</span> = `:''}<b>${v}</b></p>`}).join('');
+const fxBox=(F,id)=>F?`<div class="band plain steps fxs"><div class="in"><h2>${F.length>1?'The formulas':'The formula'}</h2>${F.map((x,i)=>`<div class="fx"><div><h3>${x[0]}</h3><p class="fm">${x[1]}</p><ul>${fxSym(x[2])}</ul></div><div class="wx"><h4>With your values</h4><div id="x-${id}-${i}"></div></div></div>`).join('')}</div></div>`:'';
+
 function LAB(L){
   const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
   P.forEach(p=>S[p.id]={...p.s});
@@ -138,7 +149,7 @@ function LAB(L){
 <div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
 ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
 <div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
-<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+${fxBox(L.fx?.[p.id],p.id)}<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
 <section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
 <section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
 <div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
@@ -146,7 +157,7 @@ ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play"
   function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
     SW=$('v-'+p.id).clientWidth||800;PL=[];
     p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
-    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);L.fx?.[p.id]?.forEach((x,i)=>{$(`x-${p.id}-${i}`).innerHTML=fxRows(x[3](s))});
     if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
   const stop=()=>{clearInterval(timer);timer=0};
   function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
@@ -178,7 +189,38 @@ const SN=[2,5,9,11,15,18,20,25,29,31,34,37],MD=['BPSK 1/2','QPSK 1/2','QPSK 3/4'
 const fs=(d,f)=>20*Math.log10(d)+20*Math.log10(f)-27.55,nf=b=>-169+10*Math.log10(b*1e6),pk=s=>SN.reduce((a,v,i)=>s>=v-1e-9?i:a,-1),W=[20,40,80,160],WL={0:'none',3:'plasterboard',5:'glass',10:'brick',15:'concrete'};
 const rx=s=>26-fs(s.d,5000)-s.w*10,rate=(b,r)=>{const i=pk(r-nf(b));return i<0?0:RT[b][i]},best=r=>W.reduce((a,b)=>rate(b,r)>rate(a,r)?b:a),wt=(d,w)=>mini(['Width','SNR','Step','Speed'],W.map(b=>{const q=rx({d,w})-nf(b),i=pk(q);return[b+' MHz',q.toFixed(1)+' dB',i<0?'no connection':'MCS'+i,rate(b,rx({d,w})).toFixed(1)+' Mbit/s']}));
 const sh=s=>s.b*Math.log2(1+10**(s.q/10))*s.x,OV=177.5,ef=(r,n=1,o=OV)=>{const d=n*12000/r;return d/(d+o)};
-LAB({id:'10A',title:'Wi-Fi signal to speed',sub:'From decibels to a data rate, and where the microseconds go',
+const FX={
+path:[
+ ['Loss over the distance','L = 20 × log₁₀(d) + 20 × log₁₀(f) − 27.55','L: free-space loss, in dB|d: distance, in m|f: frequency, in MHz|log₁₀(x): how often you must multiply 10 to reach x, log₁₀(100) = 2',
+  s=>[[`20 × log₁₀(${s.d}) + 20 × log₁₀(${N(s.f)}) − 27.55`,fs(s.d,s.f).toFixed(2)+' dB']]],
+ ['Signal that arrives','P = 20 + 3 + 3 − L − walls','P: received power, in dBm|20: transmit power, in dBm|3 + 3: gain of the two antennas, in dBi|walls: number of walls × loss of one wall, in dB',
+  s=>[[`20 + 3 + 3 − ${fs(s.d,s.f).toFixed(2)} − ${s.w} × ${s.t}`,(26-fs(s.d,s.f)-s.w*s.t).toFixed(1)+' dBm']]],
+ ['Distance with the same loss as the walls','d<sub>free</sub> = d × 10<sup>walls ÷ 20</sup>','d<sub>free</sub>: distance without walls that loses the same, in m',
+  s=>[[`${s.d} × 10<sup>${s.w*s.t} ÷ 20</sup>`,N(s.d*10**(s.w*s.t/20))+' m']]]],
+width:[
+ ['Noise in the channel','N = −174 + 5 + 10 × log₁₀(B)','N: noise, in dBm|−174: noise of nature in 1 Hz, in dBm|5: noise that the receiver adds, in dB|B: channel width, in Hz',
+  s=>[[`−174 + 5 + 10 × log₁₀(${N(s.b*1e6)})`,nf(s.b).toFixed(1)+' dBm']]],
+ ['Signal that arrives','P = 26 − ( 20 × log₁₀(d) + 20 × log₁₀(5,000) − 27.55 ) − 10 × w','26: transmit power and antennas, in dBm|d: distance, in m|w: number of brick walls, 10 dB each',
+  s=>[[`26 − (20 × log₁₀(${s.d}) + 20 × log₁₀(5,000) − 27.55) − 10 × ${s.w}`,rx(s).toFixed(1)+' dBm']]],
+ ['Signal-to-noise ratio','SNR = P − N','SNR: how far the signal is above the noise, in dB. The table on the page “Speed ladder” turns it into a speed',
+  s=>[[`${rx(s).toFixed(2)} − (${nf(s.b).toFixed(2).replace('-','−')})`.replace('-','−'),(rx(s)-nf(s.b)).toFixed(1)+' dB']]]],
+mcs:[
+ ['The limit of nature (Shannon)','C = B × log₂(1 + 10<sup>SNR ÷ 10</sup>) × s','C: highest possible speed, in Mbit/s|B: channel width, in MHz|SNR: in dB. 10<sup>SNR ÷ 10</sup> turns dB into a normal number|s: spatial streams',
+  s=>[[`${s.b} × log₂(1 + 10<sup>${s.q} ÷ 10</sup>) × ${s.x}`,N(sh(s),1)+' Mbit/s']]],
+ ['Speed of Wi-Fi','v = table value × s','table value: speed of the best step for this SNR with one stream, in Mbit/s',
+  s=>{const i=pk(s.q);return i<0?'The SNR is below 2 dB, so there is no step and no connection.':[['MCS'+i,`${N(RT[s.b][i],1)} × ${s.x}`,N(RT[s.b][i]*s.x,1)+' Mbit/s']]}],
+ ['How close to the limit?',`e = ${Fr('v','C')} × 100%`,'e: part of the possible speed that Wi-Fi reaches, in %',
+  s=>{const i=pk(s.q),v=i<0?0:RT[s.b][i]*s.x;return[[`${Fr(v.toFixed(1),sh(s).toFixed(2))} × 100`,(v/sh(s)*100).toFixed(1)+'%']]}]],
+air:[
+ ['Time for the data',`T = ${Fr('n × 1,500 × 8','r')}`,'T: time, in µs|n: packets sent together|r: radio speed, in Mbit/s. Mbit/s is the same as bits per µs',
+  s=>[[Fr(`${s.n} × 1,500 × 8`,N(s.r)),(s.n*12000/s.r).toFixed(2)+' µs']]],
+ ['Time for everything else','O = wait + random wait + start signal + pause + ACK','O: time without data, in µs. It is the same for 1 packet and for 128',
+  s=>[[s.z=='0'?'0 + 0 + 36 + 16 + 24':'34 + 67.5 + 36 + 16 + 24',(s.z=='0'?76:OV)+' µs']]],
+ ['Useful part of the time',`e = ${Fr('T','T + O')} × 100%`,'e: efficiency, in %',
+  s=>{const T=(s.n*12000/s.r).toFixed(2),o=s.z=='0'?76:OV;return[[`${Fr(T,`${T} + ${o}`)} × 100`,(ef(s.r,s.n,o)*100).toFixed(2)+'%']]}],
+ ['Real speed','v = r × e','v: speed that you get, in Mbit/s. Write e as a number, 50% = 0.5',
+  s=>{const e=ef(s.r,s.n,s.z=='0'?76:OV);return[[`${N(s.r)} × ${e.toFixed(4)}`,(s.r*e).toFixed(1)+' Mbit/s']]}]]};
+LAB({fx:FX,id:'10A',title:'Wi-Fi signal to speed',sub:'From decibels to a data rate, and where the microseconds go',
 parts:[
 {id:'path',tab:'Signal loss',part:'Part 1, steps 1 to 4',h:'Distance or walls: what costs more?',
  intro:'A radio signal gets weaker on its way. We measure this in <b>decibels (dB)</b>. 3 dB less is half of the power. 10 dB less is one tenth. The access point sends with 20 dBm, and both antennas add 3 dB each.',

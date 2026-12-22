@@ -74,6 +74,10 @@ select{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid #fff;
 .t5 td:nth-child(n){width:auto}.st dd code{font-size:.9em}
 @media(max-width:640px){.map{gap:8px;grid-template-columns:1fr 1fr 1.25fr}.nd{padding:9px;font-size:13px}.nd h3{font-size:15px}.tri{grid-template-columns:1fr}.pl{grid-template-columns:1fr;gap:4px}.hops{grid-template-columns:1fr;gap:2px}.log thead{display:table-header-group}.log tr{display:table-row}.stage .log td{display:table-cell;border-bottom:1px solid #ffffff50}.log td::before{content:none}}
 .thr{grid-template-columns:repeat(3,1fr)}@media(max-width:640px){.stk,.thr{grid-template-columns:1fr;gap:0}}
+.fx{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px clamp(16px,3vw,40px);padding:20px 0;border-top:1px solid var(--line)}.fx ul{margin:8px 0 0;padding:0;list-style:none;font-size:15px;color:var(--soft)}.fx li{margin:3px 0}.fx li b{color:var(--ink)}
+.fm{font-size:21px;line-height:1.9;margin:0;max-width:none}.wx{background:light-dark(#eef1ff,#161e4a);border-radius:10px;padding:14px 16px;align-self:start}.wx h4{margin:0 0 4px;font-size:15px;font-weight:600}.wx p{margin:0;max-width:none}.ex{font-size:17px;line-height:1.9;overflow-wrap:anywhere}.ex small{display:block;font-size:14px;line-height:1.4;color:var(--soft);margin-top:6px}.ex>b{font-size:19px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.35;margin:3px 2px}.fr>span{padding:0 5px}.fr>span+span{border-top:2px solid currentColor}.rt{display:inline-flex;align-items:stretch;vertical-align:middle}.rt>i{position:relative;width:13px;flex:none}.rt>i svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;overflow:visible}.rt>i b{position:absolute;left:-3px;top:-2px;font-size:.6em}.rt>span{border-top:2px solid currentColor;padding:0 3px}.fx sup,.fx sub{line-height:0;font-size:.72em}
+@media(max-width:640px){.fx{grid-template-columns:1fr}.fm{font-size:19px}}
 </style></head><body>
 <header class="band" style="padding-bottom:0"><div class="in"><div style="display:flex;gap:4px 18px;align-items:baseline;flex-wrap:wrap"><h1>Session 6: DNS resolution and web page load analysis</h1><span style="color:var(--soft)">CO2 · Virtual Lab 4B</span><a href="index.html" id="home" style="margin-left:auto;color:var(--ink)">All sessions</a></div><nav id="nav" aria-label="Lessons"></nav></div></header>
 <main>
@@ -516,12 +520,49 @@ $('score').onclick=e=>{if(e.target.closest('button')){S.a={};draw()}};
 function d7(){$('quiz').innerHTML=Q.map((q,k)=>{const a=S.a[k],d=k in S.a;return`<div class="q"><h3>${q[0]}</h3>${q[1].map((t,i)=>`<button data-q="${k}" data-i="${i}" class="${d&&i==q[2]?'yes':d&&i==a?'no':''}" aria-disabled="${d}">${t}${d&&i==q[2]?' (correct)':d&&i==a?' (your answer)':''}</button>`).join('')}${d?`<p>${q[3]}</p>`:''}</div>`}).join('');
   const n=Object.keys(S.a).length,g=Q.filter((q,k)=>S.a[k]===q[2]).length;if(n==6)try{localStorage.setItem('cnnp-4B',g+'/'+n)}catch{}$('score').innerHTML=n<6?`<span style="font-size:18px">${n} of 6 answered</span>`:`You got ${g} of 6 <button style="vertical-align:middle">Try again</button>`}
 
-function draw(){marks.forEach(f=>f());d1();d2();d3();d4();d5();d6();d7()}
+function draw(){fxDraw();marks.forEach(f=>f());d1();d2();d3();d4();d5();d6();d7()}
 const cur=()=>Math.max(0,L.findIndex(l=>'#'+l[0]==location.hash));
 $('nav').innerHTML=L.map(l=>`<a href="#${l[0]}">${l[1]}</a>`).join('');
 function show(){const k=cur();L.forEach((l,i)=>{$('s-'+l[0]).hidden=i!=k;const a=$('nav').children[i];i==k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});const a=$('nav').children[k];$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-60;$('prev').style.visibility=k?'visible':'hidden';$('next').textContent=k==L.length-1?'Start again':'Next: '+L[k+1][1]}
 addEventListener('hashchange',()=>{show();scrollTo(0,0)});
 $('next').onclick=()=>location.hash=L[(cur()+1)%L.length][0];$('prev').onclick=()=>location.hash=L[cur()-1][0];
+const Fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`,Rt=a=>`<span class="rt"><i><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="square root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,Cb=a=>`<span class="rt cb"><i><b>3</b><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="cube root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,dec=v=>(+v.toPrecision(3)).toFixed(12).replace(/0+$/,'');
+const N=(x,d=0)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fxSym=w=>w.split('|').map(a=>{const k=a.search(/: /);return k<0||k>70?`<li>${a}</li>`:`<li><b>${a.slice(0,k)}</b>: ${a.slice(k+2)}</li>`}).join('');
+const fxRows=r=>typeof r=='string'?`<p>${r}</p>`:r.map(a=>{const[l,e,v]=a.length==3?a:['',...a];return`<p class="ex">${l?`<small>${l}</small>`:''}${e?`<span class="eq">${e}</span> = `:''}<b>${v}</b></p>`}).join('');
+const fxBox=(F,id)=>F?`<div class="band plain steps fxs"><div class="in"><h2>${F.length>1?'The formulas':'The formula'}</h2>${F.map((x,i)=>`<div class="fx"><div><h3>${x[0]}</h3><p class="fm">${x[1]}</p><ul>${fxSym(x[2])}</ul></div><div class="wx"><h4>With your values</h4><div id="x-${id}-${i}"></div></div></div>`).join('')}</div></div>`:'';
+
+const FX={
+chain:[
+ ['Cold lookup','t<sub>cold</sub> = r<sub>1</sub> + 3 × r<sub>2</sub>','t<sub>cold</sub>: time when the cache is empty, in ms|r<sub>1</sub>: round trip from you to the resolver, in ms|r<sub>2</sub>: round trip from the resolver to one other server, in ms|3: root, TLD and authoritative server',
+  s=>[[`${s.r1} + 3 × ${s.r2}`,s.r1+3*s.r2+' ms']]],
+ ['Warm lookup','t<sub>warm</sub> = r<sub>1</sub>','The answer is in the cache of the resolver, so no other server is asked',s=>[[`1 × ${s.r1}`,s.r1+' ms']]],
+ ['How much faster?',`factor = ${Fr('t<sub>cold</sub>','t<sub>warm</sub>')}`,'factor: how many times faster the warm lookup is',
+  s=>[[Fr(s.r1+3*s.r2,s.r1),+((s.r1+3*s.r2)/s.r1).toFixed(1)+' times']]]],
+ttl:[
+ ['Questions during one TTL','n = q × T','n: questions that the resolver gets|q: questions each second|T: TTL, in seconds. Only the first one goes to the real server',
+  s=>[[`${s.qps} × ${N(TL[s.ti])}`,N(s.qps*TL[s.ti])+' questions']]],
+ ['Hit ratio',`h = ( 1 − ${Fr('1','q × T')} ) × 100%`,'h: part of the questions that the cache answers, in %',
+  s=>[[`( 1 − ${Fr('1',`${s.qps} × ${N(TL[s.ti])}`)} ) × 100`,pc(hit(TL[s.ti]))]]],
+ ['Average time for one question','t = 125 × (1 − h) + 5 × h','t: average time, in ms|125 ms: cold lookup|5 ms: warm lookup|h: hit ratio as a number, 99% = 0.99',
+  s=>{const h=hit(TL[s.ti]).toFixed(8);return[[`125 × (1 − ${h}) + 5 × ${h}`,mean(TL[s.ti])]]}],
+ ['How long can an old answer stay?','propagation window = T','T: TTL, in seconds. Divide by 60 for minutes and by 3,600 for hours',
+  s=>[['In hours',`${N(TL[s.ti])} ÷ 3,600`,+(TL[s.ti]/3600).toPrecision(3)+' h']]]],
+change:[
+ ['TTL that is left in the cache','left = T − t','left: seconds until resolver 2 asks again|T: TTL, in seconds|t: seconds since resolver 2 stored the answer',
+  s=>{const t=clock();return t<s.T?[[`${N(s.T)} − ${N(t)}`,N(s.T-t)+' s']]:'The old answer has expired. The resolver has asked again.'}],
+ ['Time with the old address after the change','old = T − a','old: seconds in which resolver 2 still gives the old address|a: age of the answer at the moment of the change, 10 s here. In the worst case a = 0',
+  s=>[[`${N(s.T)} − 10`,N(s.T-10)+' s']]]],
+'page-load':[
+ ['Time to move the bytes',`t<sub>data</sub> = ${Fr('n × 25 × 1,024 × 8','C')}`,'t<sub>data</sub>: time, in seconds|n: number of objects|25 × 1,024: size of one object (25 KB), in bytes|C: link speed, in bit/s',
+  s=>[['In ms',`${Fr(`${s.ob} × 25 × 1,024 × 8`,N(s.bw*1e6))} × 1,000`,Math.round(s.ob*204800/(s.bw*1e3))+' ms']]],
+ ['Time for the page','t = (DNS + connect + rounds) × RTT + t<sub>data</sub>','DNS: 1 round trip if cold, 0 if warm|connect: 2 round trips (TCP and TLS), or 1 with HTTP/3|rounds: n with one connection, ⌈ n ÷ 6 ⌉ with six, 1 with HTTP/2 and HTTP/3|RTT: round trip time, in ms',
+  s=>{const x=(s.ob*204800/(s.bw*1e3)),f=(n,c,r)=>[n,`(${s.dn} + ${c} + ${r}) × ${s.rt} + ${x.toFixed(1)}`,N(Math.round((s.dn+c+r)*s.rt+x))+' ms'];return[f('HTTP/1.1, 1 connection',2,s.ob),f('HTTP/1.1, 6 connections',2,Math.ceil(s.ob/6)),f('HTTP/2',2,1),f('HTTP/3',1,1)]}],
+ ['Part of the cold lookup',`part = ${Fr('RTT','t')} × 100%`,'part: how much of the page time is DNS',
+  s=>{if(!s.dn)return'The lookup is warm, so it adds nothing.';const t=3*s.rt+s.ob*204800/(s.bw*1e3);return[['HTTP/3',`${Fr(s.rt,t.toFixed(1))} × 100`,(s.rt/t*100).toFixed(1)+'%']]}]]};
+
+for(const k in FX){const a=$('s-'+k),b=[...a.children].find(e=>e.classList.contains('steps'));b?b.insertAdjacentHTML('beforebegin',fxBox(FX[k],k)):a.insertAdjacentHTML('beforeend',fxBox(FX[k],k))}
+const fxDraw=()=>{for(const k in FX)FX[k].forEach((x,i)=>{$('x-'+k+'-'+i).innerHTML=fxRows(x[3](S))})};
 const start=d=>{if(d&&d.v)S={...S,...d};draw();show()},H=window.claude?.hot;H?.snapshot?.(()=>S);start(H?.data);H?.ready?.(d=>{if(d)start(d)});
 }
 </script><script>if(window.name==='labview')document.getElementById('home').hidden=true</script>

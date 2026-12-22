@@ -61,12 +61,18 @@ code{font:500 .92em var(--mono);overflow-wrap:anywhere}
 @media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+.fx{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px clamp(16px,3vw,40px);padding:20px 0;border-top:1px solid var(--line)}.fx ul{margin:8px 0 0;padding:0;list-style:none;font-size:15px;color:var(--soft)}.fx li{margin:3px 0}.fx li b{color:var(--ink)}
+.fm{font-size:21px;line-height:1.9;margin:0;max-width:none}.wx{background:light-dark(#eef1ff,#161e4a);border-radius:10px;padding:14px 16px;align-self:start}.wx h4{margin:0 0 4px;font-size:15px;font-weight:600}.wx p{margin:0;max-width:none}.ex{font-size:17px;line-height:1.9;overflow-wrap:anywhere}.ex small{display:block;font-size:14px;line-height:1.4;color:var(--soft);margin-top:6px}.ex>b{font-size:19px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.35;margin:3px 2px}.fr>span{padding:0 5px}.fr>span+span{border-top:2px solid currentColor}.rt{display:inline-flex;align-items:stretch;vertical-align:middle}.rt>i{position:relative;width:13px;flex:none}.rt>i svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;overflow:visible}.rt>i b{position:absolute;left:-3px;top:-2px;font-size:.6em}.rt>span{border-top:2px solid currentColor;padding:0 3px}.fx sup,.fx sub{line-height:0;font-size:.72em}
+@media(max-width:640px){.fx{grid-template-columns:1fr}.fm{font-size:19px}}
 </style></head><body>
 <script>
 const META={"n":11,"id":"7A","co":"CO2","t":"Slow start, AIMD convergence, and buffer sizing","d":"Analyze TCP slow start and AIMD congestion control, observe congestion-window convergence, and evaluate buffer-sizing effects."};
 /* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
    A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
 const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* pieces of a formula: fraction, square root, cube root, small decimal numbers */
+const Fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`,Rt=a=>`<span class="rt"><i><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="square root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,Cb=a=>`<span class="rt cb"><i><b>3</b><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="cube root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,dec=v=>(+v.toPrecision(3)).toFixed(12).replace(/0+$/,'');
 const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
 const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
@@ -130,6 +136,11 @@ function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F
   return p}
 const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
 
+/* Formula box. One entry: [name, formula, 'symbol: meaning|symbol: meaning', s=>[[label?, numbers, result], …] or a sentence] */
+const fxSym=w=>w.split('|').map(a=>{const k=a.search(/: /);return k<0||k>70?`<li>${a}</li>`:`<li><b>${a.slice(0,k)}</b>: ${a.slice(k+2)}</li>`}).join('');
+const fxRows=r=>typeof r=='string'?`<p>${r}</p>`:r.map(a=>{const[l,e,v]=a.length==3?a:['',...a];return`<p class="ex">${l?`<small>${l}</small>`:''}${e?`<span class="eq">${e}</span> = `:''}<b>${v}</b></p>`}).join('');
+const fxBox=(F,id)=>F?`<div class="band plain steps fxs"><div class="in"><h2>${F.length>1?'The formulas':'The formula'}</h2>${F.map((x,i)=>`<div class="fx"><div><h3>${x[0]}</h3><p class="fm">${x[1]}</p><ul>${fxSym(x[2])}</ul></div><div class="wx"><h4>With your values</h4><div id="x-${id}-${i}"></div></div></div>`).join('')}</div></div>`:'';
+
 function LAB(L){
   const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
   P.forEach(p=>S[p.id]={...p.s});
@@ -138,7 +149,7 @@ function LAB(L){
 <div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
 ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
 <div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
-<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+${fxBox(L.fx?.[p.id],p.id)}<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
 <section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
 <section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
 <div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
@@ -146,7 +157,7 @@ ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play"
   function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
     SW=$('v-'+p.id).clientWidth||800;PL=[];
     p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
-    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);L.fx?.[p.id]?.forEach((x,i)=>{$(`x-${p.id}-${i}`).innerHTML=fxRows(x[3](s))});
     if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
   const stop=()=>{clearInterval(timer);timer=0};
   function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
@@ -180,7 +191,33 @@ const rtts=(iw,b)=>Math.ceil(Math.log2(b/iw)),ssb=(iw,b)=>iw*(2**rtts(iw,b)-1)*1
 const back=(alg,b)=>{const o=cw({iw:10,bdp:b,buf:20,n:2600,alg}).o,i=o.findIndex((v,k)=>k&&v[1]<o[k-1][1]);let j=i;while(o[j][1]<b)j++;return j-i};
 const P={aimd:['Add, then halve (AIMD)','stays the same','stays the same'],aiad:['Add, then subtract (AIAD)','stays the same','gets worse'],mimd:['Multiply, then halve (MIMD)','grows with the rates','stays the same'],miad:['Multiply, then subtract (MIAD)','grows with the rates','gets worse']};
 const fair=(p,r,n)=>{let a=.12,b=.78;const o=[[a,b]];for(let k=0;k<n;k++){if(a+b<1){if(p[0]=='a'){a+=.02;b+=.02/r}else{a*=1.15;b*=1.15**(1/r)}}else if(p[2]=='m'){a/=2;b/=2}else{a=Math.max(.005,a-.06);b=Math.max(.005,b-.06)}a=Math.min(1,a);b=Math.min(1,b);o.push([a,b])}return o},jain=([a,b])=>(a+b)**2/2/(a*a+b*b),rt=([a,b])=>a>=b?`${(a/b).toFixed(2)} : 1`:`1 : ${b/a>99?N(b/a):(b/a).toFixed(2)}`;
-LAB({id:'7A',title:'Congestion control',sub:'Watching a control loop find a number nobody told it',
+const FX={
+slow:[
+ ['Window after k round trips','W<sub>k</sub> = IW × 2<sup>k</sup>','W<sub>k</sub>: packets sent in one round trip|IW: first window, in packets|k: round trips since the start',
+  s=>{const k=Math.max(0,rtts(s.iw,s.b)-1);return[[`After ${k} round trips`,`${s.iw} × 2<sup>${k}</sup>`,N(s.iw*2**k)+' packets']]}],
+ ['Round trips until the path is full',`n = ⌈ log₂( ${Fr('BDP','IW')} ) ⌉`,'n: number of round trips|BDP: packets that fill the path|log₂(x): how often you must double 1 to reach x|⌈ ⌉: round up',
+  s=>[[`⌈ log₂( ${Fr(N(s.b),s.iw)} ) ⌉`,rtts(s.iw,s.b)+' round trips'],['Time at 40 ms each',`${rtts(s.iw,s.b)} × 40`,rtts(s.iw,s.b)*40+' ms']]],
+ ['Data sent before the path is full','D = IW × (2<sup>n</sup> − 1) × MSS','D: data, in bytes|MSS: data in one packet, 1,460 bytes',
+  s=>[[`${s.iw} × (2<sup>${rtts(s.iw,s.b)}</sup> − 1) × 1,460 ÷ 1,000,000`,N(ssb(s.iw,s.b)/1e6,2)+' MB']]]],
+saw:[
+ ['When is a packet lost?','W<sub>max</sub> = BDP + B','W<sub>max</sub>: largest window, in packets|BDP: packets that fill the path|B: packets that fit in the buffer',
+  s=>[[`${N(s.bdp)} + ${s.buf}`,N(s.bdp+s.buf)+' packets']]],
+ ['Window after a loss','Reno: W = W<sub>max</sub> ÷ 2 &nbsp;&nbsp; Cubic: W = 0.7 × W<sub>max</sub><br>timeout: W = 1','Then Reno adds 1 packet in each round trip',
+  s=>{const m=s.bdp+s.buf;return s.to?[['Timeout','1','1 packet']]:s.alg=='reno'?[['Reno',`${N(m)} ÷ 2`,N(m/2,m%2?1:0)+' packets'],['Round trips until the path is full again',`max(0, ${N(s.bdp)} − ${N(m/2,m%2?1:0)})`,N(Math.max(0,s.bdp-m/2),m%2?1:0)]]:[['Cubic',`0.7 × ${N(m)}`,N(.7*m,1)+' packets']]}],
+ ['Cubic: growth after a loss','W(t) = 0.4 × (t − K)<sup>3</sup> + W<sub>max</sub>, &nbsp; K = '+Cb(Fr('0.3 × W<sub>max</sub>','0.4')),'t: time since the loss, in seconds|K: time until the old maximum is reached again, in seconds',
+  s=>s.alg=='cubic'&&!s.to?[['K',Cb(Fr(`0.3 × ${N(s.bdp+s.buf)}`,'0.4')),Math.cbrt((s.bdp+s.buf)*.75).toFixed(2)+' s']]:'Choose Cubic, with losses that are not timeouts, to see this calculation.'],
+ ['How much of the link does Reno use?',`U = 1 − ${Fr('(1 − a)<sup>2</sup>','1 + b')}, &nbsp; a = ${Fr('1 + b','2')}`,'U: average use of the link, 1 = 100%|b: buffer ÷ BDP|a: window after a loss ÷ BDP. For b of 1 or more, U is 100%',
+  s=>{const b=s.buf/s.bdp,a=(1+b)/2;return s.alg!='reno'||s.to?'This formula is for Reno without timeouts. For the other cases this page adds up every round trip.':b>=1?'The buffer is at least 1 × BDP, so the link is always busy: 100%.':[['a',Fr(`1 + ${b}`,'2'),String(+a.toFixed(4))],['U',`(1 − ${Fr(`(1 − ${+a.toFixed(4)})<sup>2</sup>`,`1 + ${b}`)}) × 100`,((1-(1-a)**2/(1+b))*100).toFixed(1)+'%']]}],
+ ['Extra wait in a full buffer',`D = ${Fr('B','BDP')} × RTT`,'D: waiting time, in ms|RTT: round trip time of the empty path, 40 ms',
+  s=>[[`${Fr(s.buf,N(s.bdp))} × 40`,N(s.buf/s.bdp*40,s.buf/s.bdp*40<1?1:0)+' ms']]]],
+fair:[
+ ['Share of the link',`share<sub>1</sub> = ${Fr('x<sub>1</sub>','x<sub>1</sub> + x<sub>2</sub>')} × 100%`,'x<sub>1</sub>, x<sub>2</sub>: speed of flow 1 and flow 2, as a part of the link',
+  s=>{const[a,b]=fair(s.p,s.r,200)[s.k];return[[`${Fr(a.toFixed(4),`${a.toFixed(4)} + ${b.toFixed(4)}`)} × 100`,(a/(a+b)*100).toFixed(1)+'%']]}],
+ ['Jain index: how fair is it?',`J = ${Fr('(x<sub>1</sub> + x<sub>2</sub>)<sup>2</sup>','2 × (x<sub>1</sub><sup>2</sup> + x<sub>2</sub><sup>2</sup>)')}`,'J: 1 = completely fair, 0.5 = one flow has everything|2: number of flows',
+  s=>{const[a,b]=fair(s.p,s.r,200)[s.k].map(v=>v.toFixed(4));return[[Fr(`(${a} + ${b})<sup>2</sup>`,`2 × (${a}<sup>2</sup> + ${b}<sup>2</sup>)`),jain(fair(s.p,s.r,200)[s.k]).toFixed(3)]]}],
+ ['Why AIMD becomes fair','add: (x<sub>1</sub> + c) − (x<sub>2</sub> + c) = x<sub>1</sub> − x<sub>2</sub><br>halve: '+Fr('x<sub>1</sub>','2')+' − '+Fr('x<sub>2</sub>','2')+' = '+Fr('x<sub>1</sub> − x<sub>2</sub>','2'),'c: the same amount for both flows. Adding keeps the difference. Halving cuts it in half',
+  s=>[['Difference at the start (12% and 78%)','78 − 12','66'],['After the first halving','66 ÷ 2','33']]]]};
+LAB({fx:FX,id:'7A',title:'Congestion control',sub:'Watching a control loop find a number nobody told it',
 parts:[
 {id:'slow',tab:'Slow start',part:'Part 1, steps 1 to 4',h:'How fast may a new connection send?',
  intro:'A new connection does not know how fast the network is. It starts with a few packets and <b>doubles</b> the number after every round trip. This is called <b>slow start</b>. The number of packets on the way is the <b>window</b>. The <b>BDP</b> is the number of packets that fill the whole path.',

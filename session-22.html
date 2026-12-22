@@ -61,12 +61,18 @@ code{font:500 .92em var(--mono);overflow-wrap:anywhere}
 @media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+.fx{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px clamp(16px,3vw,40px);padding:20px 0;border-top:1px solid var(--line)}.fx ul{margin:8px 0 0;padding:0;list-style:none;font-size:15px;color:var(--soft)}.fx li{margin:3px 0}.fx li b{color:var(--ink)}
+.fm{font-size:21px;line-height:1.9;margin:0;max-width:none}.wx{background:light-dark(#eef1ff,#161e4a);border-radius:10px;padding:14px 16px;align-self:start}.wx h4{margin:0 0 4px;font-size:15px;font-weight:600}.wx p{margin:0;max-width:none}.ex{font-size:17px;line-height:1.9;overflow-wrap:anywhere}.ex small{display:block;font-size:14px;line-height:1.4;color:var(--soft);margin-top:6px}.ex>b{font-size:19px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.35;margin:3px 2px}.fr>span{padding:0 5px}.fr>span+span{border-top:2px solid currentColor}.rt{display:inline-flex;align-items:stretch;vertical-align:middle}.rt>i{position:relative;width:13px;flex:none}.rt>i svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;overflow:visible}.rt>i b{position:absolute;left:-3px;top:-2px;font-size:.6em}.rt>span{border-top:2px solid currentColor;padding:0 3px}.fx sup,.fx sub{line-height:0;font-size:.72em}
+@media(max-width:640px){.fx{grid-template-columns:1fr}.fm{font-size:19px}}
 </style></head><body>
 <script>
 const META={"n":22,"id":"11B","co":"CO5","t":"Filtering, token bucket, and tunnel overhead","d":"Configure and analyze packet-filtering policies, implement token-bucket rate limiting, evaluate tunnel overhead, and troubleshoot the remaining injected network faults."};
 /* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
    A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
 const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* pieces of a formula: fraction, square root, cube root, small decimal numbers */
+const Fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`,Rt=a=>`<span class="rt"><i><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="square root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,Cb=a=>`<span class="rt cb"><i><b>3</b><svg viewBox="0 0 12 24" preserveAspectRatio="none" aria-label="cube root of"><path d="M0 15l3-2 4 10 5-22" vector-effect="non-scaling-stroke"/></svg></i><span>${a}</span></span>`,dec=v=>(+v.toPrecision(3)).toFixed(12).replace(/0+$/,'');
 const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
 const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
@@ -130,6 +136,11 @@ function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F
   return p}
 const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
 
+/* Formula box. One entry: [name, formula, 'symbol: meaning|symbol: meaning', s=>[[label?, numbers, result], …] or a sentence] */
+const fxSym=w=>w.split('|').map(a=>{const k=a.search(/: /);return k<0||k>70?`<li>${a}</li>`:`<li><b>${a.slice(0,k)}</b>: ${a.slice(k+2)}</li>`}).join('');
+const fxRows=r=>typeof r=='string'?`<p>${r}</p>`:r.map(a=>{const[l,e,v]=a.length==3?a:['',...a];return`<p class="ex">${l?`<small>${l}</small>`:''}${e?`<span class="eq">${e}</span> = `:''}<b>${v}</b></p>`}).join('');
+const fxBox=(F,id)=>F?`<div class="band plain steps fxs"><div class="in"><h2>${F.length>1?'The formulas':'The formula'}</h2>${F.map((x,i)=>`<div class="fx"><div><h3>${x[0]}</h3><p class="fm">${x[1]}</p><ul>${fxSym(x[2])}</ul></div><div class="wx"><h4>With your values</h4><div id="x-${id}-${i}"></div></div></div>`).join('')}</div></div>`:'';
+
 function LAB(L){
   const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
   P.forEach(p=>S[p.id]={...p.s});
@@ -138,7 +149,7 @@ function LAB(L){
 <div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
 ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
 <div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
-<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+${fxBox(L.fx?.[p.id],p.id)}<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
 <section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
 <section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
 <div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
@@ -146,7 +157,7 @@ ${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play"
   function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
     SW=$('v-'+p.id).clientWidth||800;PL=[];
     p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
-    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);L.fx?.[p.id]?.forEach((x,i)=>{$(`x-${p.id}-${i}`).innerHTML=fxRows(x[3](s))});
     if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
   const stop=()=>{clearInterval(timer);timer=0};
   function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
@@ -179,7 +190,29 @@ const acl=s=>{const o=RL.slice();if(s.m)o.push(o.splice(3,1)[0]);if(s.x)o.unshif
 const st=s=>{const t=s.r*s.p/100*s.t,u=s.r*(1-s.p/100)*300;return{t,u,n:t+u,f:(t+u)/s.mx}};
 const bk=s=>{const B=s.b*8,P=1000,on=60,q=[],a=[],o=[];let k=B,Q=0,dr=0,pa=0,mq=0;for(let i=0;i<=600;i++){const r=i<=on?P:s.c*.2,x=i?r/1000:0;let w=x+Q,y=Math.min(w,k+s.c/1000);k=Math.min(B,k-y+s.c/1000);if(s.m=='s'){Q=w-y;mq=Math.max(mq,Q)}else dr+=w-y;pa+=y;a.push([i,r]);o.push([i,y*1000]);q.push(Q)}return{a,o,dr,mq,B,d:mq/s.c*1000,t:B/(P-s.c)*1000}};
 const TN={gre:['GRE',24],gcm:['IPsec (GCM)',57],wg:['WireGuard',60],cbc:['IPsec (CBC)',73],ig:['IPsec over GRE',97]};
-LAB({id:'11B',title:'Filters, shapers and tunnels',sub:'Order is policy, and the last four faults',
+const FX={
+state:[
+ ['Lines needed in the table','L = λ × p × T<sub>TCP</sub> + λ × (1 − p) × 300','L: lines at the same time (Little’s Law for each kind of traffic)|λ: new connections each second|p: TCP part, 70% = 0.7|T<sub>TCP</sub>: TCP timeout, in seconds|300: timeout for the rest, in seconds',
+  s=>[[`${N(s.r)} × ${s.p/100} × ${N(s.t)} + ${N(s.r)} × (1 − ${s.p/100}) × 300`,N(st(s).n)+' lines']]],
+ ['How full is the table?',`use = ${Fr('L','size')} × 100%`,'size: lines that fit into the table. Above 100% new connections are dropped',
+  s=>[[`${Fr(N(st(s).n),N(s.mx))} × 100`,N(st(s).f*100)+'%']]],
+ ['Time until it is full',`first 300 s: t = ${Fr('size','λ')}<br>later: t = ${Fr('size − λ × (1 − p) × 300','λ × p')}`,'t: time from an empty table, in seconds. After 300 s the other connections end as fast as they come, and only TCP lines still grow',
+  s=>st(s).f<=1?'The table never gets full with these values.':s.r*300>=s.mx?[[Fr(N(s.mx),N(s.r)),N(s.mx/s.r)+' s']]:[[Fr(`${N(s.mx)} − ${N(s.r)} × (1 − ${s.p/100}) × 300`,`${N(s.r)} × ${s.p/100}`),N((s.mx-s.r*(1-s.p/100)*300)/(s.r*s.p/100))+' s']]]],
+bucket:[
+ ['How long is full speed possible?',`t = ${Fr('8 × B','P − C')}`,'t: time until the bucket is empty|B: burst size, in MB. × 8 gives Mbit|P: speed of the burst, 1,000 Mbit/s|C: allowed speed, in Mbit/s. New tokens arrive while you send',
+  s=>[['In ms',`${Fr(`8 × ${s.b}`,`1,000 − ${s.c}`)} × 1,000`,bk(s).t.toFixed(2)+' ms'+(bk(s).t>60?'. The burst ends after 60 ms, so all of it passes':'')]]],
+ ['Data that is too much','X = max(0, P × 0.06 − 8 × B − C × 0.06)','X: data that finds no token, in Mbit. Police: it is lost. Shape: it waits|0.06: length of the burst, in seconds (60 ms)',
+  s=>{const o=bk(s);return[[`max(0, 1,000 × 0.06 − 8 × ${s.b} − ${s.c} × 0.06)`,(s.m=='p'?o.dr:o.mq).toFixed(1)+' Mbit']]}],
+ ['Longest wait with a shaper',`D = ${Fr('X','C')}`,'D: time that the last packet waits',
+  s=>s.m=='p'?'The policer has no queue, so nothing waits.':[['In ms',`${Fr(bk(s).mq.toFixed(3),s.c)} × 1,000`,N(bk(s).d)+' ms']]]],
+vpn:[
+ ['Largest inner MTU','m = 1,500 − h','m: largest inner packet, in bytes|h: tunnel headers, in bytes|1,500: MTU of the path',
+  s=>[[`1,500 − ${TN[s.t][1]}`,N(1500-TN[s.t][1])+' bytes']]],
+ ['MSS value for clamping','MSS = m − 20 − 20','MSS: most TCP data in one packet, in bytes|20 and 20: IPv4 header and TCP header',
+  s=>[[`${N(1500-TN[s.t][1])} − 20 − 20`,N(1460-TN[s.t][1])+' bytes']]],
+ ['Limit of the encryption','v = cores × 2 Gbit/s','2 Gbit/s: speed of one processor core. You need 10 Gbit/s',
+  s=>[[`${s.q} × 2`,s.q*2+' Gbit/s']]]]};
+LAB({fx:FX,id:'11B',title:'Filters, shapers and tunnels',sub:'Order is policy, and the last four faults',
 parts:[
 {id:'acl',tab:'Filter rules',part:'Part 1, steps 1 to 5',h:'The first rule that fits decides',
  intro:'A filter (<b>ACL</b>) is a list of rules. The firewall reads from top to bottom and stops at the <b>first</b> rule that fits. A routing table works differently: there the <b>most exact</b> entry wins, and the order does not matter.',
