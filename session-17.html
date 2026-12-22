@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Session 17: CRC and broadcast-storm analysis</title>
+<meta name="claude:search" content="Interactive simulator for a computer networks lab: CRC and broadcast-storm analysis. Learners move sliders, press Show this step for each lab step, read what happened and why, then check a filled results table and a short quiz. White charts and diagrams sit on a cobalt blue stage. Also known as a virtual networking lab.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rubik:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1030);--ink:light-dark(#111a44,#eef1ff);--soft:light-dark(#4a5377,#b4bde6);--line:light-dark(#cfd6f3,#2d3878);--stage:light-dark(#2340d9,#1c33b4);--deep:light-dark(#182ea8,#12227f);--tink:#111a44;--mark:#ffd23f;--bad:#ff5a36;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:24px max(5vw,16px)}.in{max-width:1160px;margin:auto}
+h1{font-size:22px;font-weight:600;margin:0}h2{font-size:clamp(28px,4.6vw,44px);line-height:1.08;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h3{font-size:19px;font-weight:600;margin:0 0 6px}p{margin:0 0 10px;max-width:68ch}
+.top{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:12px}.top span{color:var(--soft)}.top a{color:var(--ink);margin-left:auto;padding:8px 0}.top a+a{margin-left:0}
+nav{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}
+nav a{flex:none;padding:10px 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500;border:1px solid var(--line)}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{background:var(--stage);color:#fff}.stage a{color:#fff}
+button,select,input{font:inherit}button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #ffffff80;background:transparent;color:#fff;cursor:pointer;font-weight:500;font-size:16px}
+button:hover{background:#ffffff1f}button[aria-pressed=true]{background:#fff;color:var(--tink);border-color:#fff}
+button.go{background:var(--mark);color:var(--tink);border-color:var(--mark);font-weight:600;padding-inline:22px}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}.plain :focus-visible,nav :focus-visible,.top :focus-visible{outline-color:#2340d9}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px 26px;margin-bottom:18px;align-items:start}
+.ctl>div>b{display:block;font-weight:500;font-size:15px;margin-bottom:6px}.ctl b i{font-style:normal;font-weight:600;font-size:19px;margin-left:4px}
+.ctl .w{grid-column:1/-1}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--mark);height:36px;margin:0;display:block}
+input[type=text]{width:100%;min-height:44px;border:0;border-radius:6px;padding:8px 12px;font:700 16px var(--mono);background:#fff;color:var(--tink)}
+.play{margin-bottom:16px}
+.nums{display:flex;flex-wrap:wrap;gap:12px 34px;margin:16px 0 0}.nums div{font-size:15px;max-width:230px}.nums b{display:block;font-size:clamp(25px,3.4vw,36px);font-weight:600;line-height:1.12;overflow-wrap:anywhere}
+.nums .bad b{color:#1d0700;background:var(--bad);border-radius:5px;padding:0 8px;margin-left:-8px;width:fit-content}.nums .ok b{color:var(--mark)}
+.paper{background:#fff;color:var(--tink);border-radius:6px;padding:14px;margin:0 0 14px;overflow-x:auto}.paper svg{display:block;width:100%}.paper h4,.pc h4{margin:0 0 8px;font-size:16px;font-weight:600}
+.pc{background:var(--deep);border-radius:10px;padding:14px 16px;margin-bottom:14px}.pc p:last-child{margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}.cols>*{margin-bottom:0}.cols{margin-bottom:14px}
+.key2{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-bottom:6px}.key2 i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:fixed;pointer-events:none;background:var(--tink);color:#fff;font-size:14px;padding:6px 10px;border-radius:6px;z-index:9;line-height:1.4}
+.strip{display:flex;gap:2px;min-width:300px}.strip>div{overflow:hidden;color:#fff;font-size:14px;text-align:center;padding:10px 2px;min-width:4px;white-space:nowrap;border-radius:3px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:10px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.bars{display:grid;grid-template-columns:minmax(84px,auto) 1fr;gap:7px 12px;align-items:center;font-size:15px}.bars>div{display:flex;align-items:center;gap:8px;white-space:nowrap}.bars s{display:block;height:24px;background:#ffffff80;min-width:2px;flex:none;border-radius:0 4px 4px 0}
+.bars .hi s{background:var(--mark)}.bars .hi{font-weight:600}.bars .bad s{background:var(--bad)}.paper .bars s{background:#2340d9}.paper .bars .hi s{background:#e4572e}.bars>span{max-width:190px;line-height:1.25}
+.bits{display:flex;flex-wrap:wrap;gap:3px 0;font:700 15px/1 var(--mono)}.bits i{font-style:normal;width:17px;height:28px;display:grid;place-items:center;border-right:1px solid #dfe4f8;background:#fff;color:var(--tink)}
+.bits .h{background:var(--mark)}.bits .x{background:var(--bad)}.bits .d{opacity:.3}.bits .g{margin-right:7px}
+.tag{display:inline-block;font-weight:600;font-size:clamp(19px,2.4vw,25px);line-height:1.2;padding:7px 13px;border-radius:6px;background:#fff;color:var(--tink);margin:0 8px 8px 0}.tag.bad{background:var(--bad);color:#1d0700}.tag.hi{background:var(--mark)}
+.term{background:#0b1030;color:#dfe6ff;border-radius:8px;padding:12px 14px;font:500 14px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}.term b{color:var(--mark)}
+.grid{display:grid;gap:3px}.grid i{font-style:normal;min-height:34px;display:grid;place-items:center;background:#ffffff26;border-radius:3px;font-size:13px}.grid .a{background:#fff;color:var(--tink)}.grid .h{background:var(--mark);color:var(--tink)}.grid .x{background:var(--bad);color:#1d0700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,3vw,40px);align-items:start}.key{border-top:3px solid var(--ink);padding-top:12px}
+.part{font-size:16px;color:var(--soft);margin:0 0 6px}
+.steps h2{font-size:clamp(25px,3.4vw,32px)}
+.st{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1.15fr);gap:8px 22px;padding:22px 0;border-top:1px solid var(--line)}
+.st>b{font-size:26px;line-height:1.1;white-space:nowrap;font-weight:600}.st h3{margin-bottom:8px}.st dl{margin:0}.st dt{font-weight:600;font-size:15px}.st dd{margin:0 0 10px;max-width:62ch}
+details{grid-column:2/-1}summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+pre{overflow-x:auto;margin:0 0 8px;background:var(--stage);color:#fff;padding:14px;border-radius:8px;font:500 14px/1.6 var(--mono)}
+.plain button{color:var(--ink);border-color:var(--soft)}.plain button:hover{background:var(--line)}.plain button.go{color:var(--tink);border-color:var(--mark)}.plain button.go:hover{background:var(--mark)}
+.nx{display:flex;justify-content:space-between;gap:10px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px}th{text-align:left;font-weight:600;padding:8px 14px 8px 0;border-bottom:2px solid currentColor;vertical-align:bottom}td{vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+.mini{width:auto;font-size:15px;margin:4px 0}.mini td,.mini th{padding:4px 16px 4px 0}
+.paper tr.h td{background:var(--mark)}.paper td:first-child,.paper th:first-child{padding-left:6px}tr.f td{opacity:.35}
+.res{margin-bottom:34px}.res td:nth-child(2){font-weight:600}.veil td:not(:first-child)>*{visibility:hidden}.veil{cursor:pointer}.veil td:nth-child(2)::before{content:"Tap to show";font-weight:400;text-decoration:underline}.veil td:nth-child(2)>*{display:none}
+.q{margin-bottom:26px}.q button{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400}.q button.yes{background:#fff;color:var(--tink)}.q button.no{background:var(--bad);color:#1d0700;border-color:var(--bad)}.q p{margin-top:8px}
+code{font:500 .92em var(--mono);overflow-wrap:anywhere}
+@media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+</style></head><body>
+<script>
+const META={"n":17,"id":"9A","co":"CO4","t":"CRC and broadcast-storm analysis","d":"Implement and analyze CRC-based error detection and investigate Layer 2 loops and broadcast storms."};
+/* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
+   A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
+const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
+const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* ---- controls ---- */
+const R=(k,l,min,max,step,f)=>({y:'r',k,l,min,max,step,f}),         // slider
+ V=(k,l,v,f)=>({y:'v',k,l,v,f}),                                    // slider over a list of values
+ O=(k,l,o,w)=>({y:'o',k,l,o,w}),                                    // choose one
+ T=(k,l)=>({y:'t',k,l}),                                            // on / off
+ X=(k,l)=>({y:'x',k,l});                                            // text
+/* ---- drawing helpers, all return HTML ---- */
+const paper=(h,t)=>`<div class="paper">${t?`<h4>${t}</h4>`:''}${h}</div>`,pc=(t,h)=>`<div class="pc">${t?`<h3>${t}</h3>`:''}${h}</div>`,
+ cols=(...a)=>`<div class="cols">${a.join('')}</div>`,tag=(t,c)=>`<span class="tag ${c||''}">${t}</span>`,term=t=>`<div class="term">${t}</div>`,
+ mini=(h,r)=>`<div class="scroll"><table class="mini"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`,
+ tbl=(h,r,c)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map((a,i)=>`<tr class="${c?c(i):''}">${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`,
+ strip=p=>{const t=p.reduce((a,x)=>a+x[1],0);return`<div class="strip">${p.map(x=>`<div style="flex:${x[1]} 1 0;background:${COL[x[2]]||x[2]}">${x[1]/t>.09?E(x[0]):'&nbsp;'}</div>`).join('')}</div><div class="leg">${p.map(x=>`<span><i style="background:${COL[x[2]]||x[2]}"></i>${E(x[0])}: ${N(x[1],x[1]%1?1:0)}${x[3]||' B'}</span>`).join('')}</div>`},
+ bars=(r,o={})=>{const m=o.max||Math.max(...r.map(x=>x[1]),1e-12),w=v=>o.log?Math.max(0,Math.log10(Math.max(v,o.min||1)/(o.min||1))/Math.log10(m/(o.min||1))):v/m;return`<div class="bars">${r.map(x=>`<span>${x[0]}</span><div class="${x[3]||''}"><s style="width:calc((100% - ${o.pad||110}px)*${Math.min(1,w(x[1])).toFixed(4)})"></s>${x[2]}</div>`).join('')}</div>`},
+ bits=(s,f=()=>'',g=0)=>`<div class="bits">${[...s].map((c,i)=>`<i class="${f(i,c)} ${g&&(i+1)%g==0?'g':''}">${E(c)}</i>`).join('')}</div>`;
+let PL=[],SW=800;
+function plot(o){ // o: x:[a,b,log] y:[a,b,log] s:[{n,c,f|p,dash}] m:[{x,y,l}] vl hl xl yl fx fy
+  const W=Math.max(300,Math.min(1130,SW)-30),H=o.h||Math.max(230,Math.min(340,W*.42)),L=62,B=44,Tp=14,Rt=16,pw=W-L-Rt,ph=H-B-Tp,lg=Math.log10;
+  const ax=(a,l)=>v=>a[2]?(lg(Math.max(v,a[0]/1e3))-lg(a[0]))/(lg(a[1])-lg(a[0])):(v-a[0])/(a[1]-a[0]),fx=ax(o.x),fy=ax(o.y),cl=v=>Math.max(0,Math.min(1,v)),px=v=>L+pw*cl(fx(v)),py=v=>Tp+ph*(1-cl(fy(v)));
+  const inv=t=>o.x[2]?10**(lg(o.x[0])+t*(lg(o.x[1])-lg(o.x[0]))):o.x[0]+t*(o.x[1]-o.x[0]);
+  const tk=a=>{if(a[2]){const r=[];for(let e=Math.ceil(lg(a[0])-1e-9);e<=lg(a[1])+1e-9;e++)r.push(10**e);return r.length>8?r.filter((_,i)=>i%2==0):r}const s=(a[1]-a[0])/5,p=10**Math.floor(lg(s)),q=[1,2,2.5,5,10].find(k=>k*p>=s)*p,r=[];for(let v=Math.ceil(a[0]/q)*q;v<=a[1]+q*1e-6;v+=q)r.push(+v.toPrecision(10));return r};
+  const sh=v=>{const a=Math.abs(v);return a>=1e9?+(v/1e9).toPrecision(3)+'G':a>=1e6?+(v/1e6).toPrecision(3)+'M':a>=1e4?+(v/1e3).toPrecision(3)+'k':a&&a<1e-3?v.toExponential(0):String(+v.toPrecision(4))},FX=o.fx||sh,FY=o.fy||sh;
+  const id=PL.push({o,L,pw,inv,px,FX,FY,W,Tp,ph})-1;
+  const path=s=>{let p=s.p;if(!p){p=[];for(let i=0;i<=220;i++){const x=inv(i/220);p.push([x,s.f(x)])}}return p.filter(a=>isFinite(a[1])).map((a,i)=>(i?'L':'M')+px(a[0]).toFixed(1)+' '+py(a[1]).toFixed(1)).join('')};
+  const HL='stroke="#fff" stroke-width="4" paint-order="stroke"',tx=(x,y,t,a='middle',e='')=>`<text x="${x}" y="${y}" text-anchor="${a}" ${e}>${E(t)}</text>`;
+  return paper(`${o.s.length>1?`<div class="key2">${o.s.map(s=>`<span><i style="background:${s.c||COL.a}"></i>${E(s.n)}</span>`).join('')}</div>`:''}<svg data-p="${id}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-size="13" fill="#4a5377" role="img" aria-label="${E((o.t||'Chart')+': '+(o.yl||'')+' against '+(o.xl||''))}">
+${tk(o.y).map(v=>`<path d="M${L} ${py(v)}H${W-Rt}" stroke="#e3e7f7"/>${tx(L-8,py(v)+4,FY(v),'end')}`).join('')}${tk(o.x).map(v=>tx(px(v),H-B+18,FX(v))).join('')}
+<path d="M${L} ${Tp+ph}H${W-Rt}" stroke="#8a93b5"/>${tx(Math.min(L+pw/2,W-6-Math.min(W-12,(o.xl||'').length*6.6)/2),H-6,o.xl||'','middle',(o.xl||'').length*6.6>W-12?`font-size="${((W-12)/(o.xl.length*.51)).toFixed(1)}"`:'')}
+${o.s.map(s=>`<path d="${path(s)}" fill="none" stroke="${s.c||COL.a}" stroke-width="2.2" stroke-linejoin="round" ${s.dash?'stroke-dasharray="7 5"':''}/>`).join('')}
+${(o.hl||[]).map(h=>`<path d="M${L} ${py(h.y)}H${W-Rt}" stroke="#8a93b5" stroke-dasharray="5 4"/>${tx(h.left?L+6:W-Rt-4,py(h.y)-6,h.l,h.left?'start':'end',HL)}`).join('')}
+${(o.vl||[]).map(h=>`<path d="M${px(h.x)} ${Tp}V${Tp+ph}" stroke="#8a93b5" stroke-dasharray="5 4"/>${tx(px(h.x)+(fx(h.x)>.55?-6:6),Tp+(h.dy||14),h.l,fx(h.x)>.55?'end':'start',HL)}`).join('')}
+${(o.m||[]).map(m=>{const X=px(m.x),Y=py(m.y),r=fx(m.x)>.6;return`<circle cx="${X}" cy="${Y}" r="7" fill="#ffd23f" stroke="#111a44" stroke-width="2"/>${m.l?tx(X+(r?-12:12),Math.max(Tp+14,Y-10),m.l,r?'end':'start','font-weight="600" font-size="14" fill="#111a44" stroke="#fff" stroke-width="4" paint-order="stroke"'):''}`}).join('')}
+<path class="cur" stroke="#111a44" stroke-width="1"/></svg>`,o.yl)}
+function lad(names,ms,upto=99){ // ms: {a,b,t,c,x}  a,b = column numbers, x = lost before arriving, t2 = small note
+  const W=Math.max(320,Math.min(900,SW)-30),n=names.length,x=i=>n==1?W/2:60+(W-120)*i/(n-1),rh=38,H=40+ms.length*rh+8;
+  return paper(`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-size="14" fill="#111a44" style="max-width:${W}px;margin:auto">${names.map((m,i)=>`<text x="${x(i)}" y="16" text-anchor="middle" font-weight="600">${E(m)}</text><path d="M${x(i)} 26V${H}" stroke="#8a93b5" stroke-width="2"/>`).join('')}
+${ms.map((m,i)=>{if(i>=upto)return'';const y=44+i*rh+14,c=m.x?'#c93a17':m.c||'#2340d9',a=x(m.a),b=m.x?(a+x(m.b))/2:x(m.b),d=b>a?-1:1;if(m.a===m.b)return`<text x="${W/2}" y="${y}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" fill="#4a5377">${E(m.t)}</text>`;return`<path d="M${a} ${y}H${b}" stroke="${c}" stroke-width="${i==upto-1?4:2.2}"/><path d="M${b} ${y}l${d*10} -6v12z" fill="${c}"/>${m.x?`<text x="${b-d*12}" y="${y+7}" text-anchor="middle" font-size="22" font-weight="600" fill="${c}">×</text>`:''}<text x="${(a+x(m.b))/2}" y="${y-7}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke">${E(m.t)}</text>`}).join('')}</svg>`)}
+function net(nodes,links,h=260,o={}){ // nodes {id:[x%,y%,label,tone,small]} links [{a,b,l,t,x}] tone hi bad off
+  const W=Math.max(320,Math.min(o.w||900,SW)-30),X=n=>50+(W-100)*nodes[n][0]/100,Y=n=>32+(h-64)*nodes[n][1]/100,f={hi:'#ffd23f',bad:'#ff5a36',off:'#e3e7f7'},ls={hi:'#e4572e',bad:'#c93a17',off:'#ccd3ec',ok:'#0c8f6a'};
+  return paper(`<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" font-size="14" fill="#111a44" style="max-width:${W}px;margin:auto">${links.map(l=>{const a=[X(l.a),Y(l.a)],b=[X(l.b),Y(l.b)],k=l.at||.5,m=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];return`<path d="M${a}L${b}" stroke="${ls[l.t]||'#8a93b5'}" stroke-width="${l.t=='hi'?5:2.5}" ${l.t=='off'||l.x?'stroke-dasharray="6 5"':''}/>${l.x?`<text x="${m[0]}" y="${m[1]+8}" text-anchor="middle" font-size="26" font-weight="600" fill="#c93a17">×</text>`:''}${l.l!=null?`<text x="${m[0]}" y="${m[1]+(l.x?-12:-7)}" text-anchor="middle" stroke="#fff" stroke-width="6" paint-order="stroke" font-weight="600">${E(l.l)}</text>`:''}`}).join('')}
+${Object.values(nodes).map(n=>{const x=50+(W-100)*n[0]/100,y=32+(h-64)*n[1]/100,w=Math.max(52,n[2].length*8.6+16);return`<rect x="${x-w/2}" y="${y-17}" width="${w}" height="34" rx="7" fill="${f[n[3]]||'#2340d9'}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-weight="600" fill="${f[n[3]]?'#111a44':'#fff'}">${E(n[2])}</text>${n[4]!=null?`<text x="${x}" y="${y+33>h-2?y-23:y+33}" text-anchor="middle" font-size="13" stroke="#fff" stroke-width="4" paint-order="stroke">${E(n[4])}</text>`:''}`}).join('')}</svg>`)}
+/* ---- fault finding game: used by every Fault Bank lab ----
+   faults {id:{n,sym,fix,why}}   tests [{id,n,cmd,out:{fault:text,_:text}}] */
+function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F=f=>d.faults[f];
+  const left=s=>ids.filter(i=>s.log.every(l=>out(d.tests[l.t],i)===out(d.tests[l.t],s.f)));
+  const p={...d,s:{f:d.first||ids[0],hy:'',log:[],end:''},c:[],
+  act:{new:s=>{let n;do n=ids[Math.floor(Math.random()*ids.length)];while(ids.length>1&&n===s.f);s.f=n;s.hy='';s.log=[];s.end=''},hy:(s,v)=>{s.hy=v},test:(s,v)=>{s.log=[...s.log,{t:+v,h:s.hy}];s.hy=''},end:(s,v)=>{s.end=v},again:s=>{s.hy='';s.log=[];s.end=''}},
+  view:s=>{const L=left(s),last=s.log[s.log.length-1];
+    return`<div class="row play"><button class="go" data-a="new">Break something at random</button><button data-a="again">Clear the log</button></div>`+
+    pc('The user says',`<p style="font-size:19px">${F(s.f).sym}</p>`)+
+    (s.end?pc('',tag(s.end===s.f?'Correct':'Not this one',s.end===s.f?'hi':'bad')+(s.end===s.f?`<h3>${F(s.f).n}</h3><p>${F(s.f).why}</p><p><b>Fix:</b> ${F(s.f).fix}</p><p><b>Check:</b> run the same tests again and compare them with your healthy baseline.</p>`:`<p>${L.includes(s.end)?'Your tests do not prove this yet. Another fault still fits everything you have seen.':'Look at the log. One of your tests already ruled this out.'}</p><button data-a="end" data-v="">Keep looking</button>`)):
+    `<div class="cols">${pc('1. What do you suspect?',`<p>Choose your guess <b>before</b> you test.</p><div class="row">${ids.map(i=>`<button data-a="hy" data-v="${i}" aria-pressed="${s.hy===i}">${F(i).n}</button>`).join('')}</div>`)}${pc('2. Run a test',`<p>${s.hy?'Now pick one test.':'The tests unlock when you have written down a guess.'}</p><div class="row">${d.tests.map((t,i)=>`<button data-a="test" data-v="${i}" ${!s.hy||s.log.some(l=>l.t===i)?'disabled':''}>${t.n}</button>`).join('')}</div>`)}</div>`)+
+    (last?term(`<b>$ ${E(d.tests[last.t].cmd)}</b>\n${E(out(d.tests[last.t],s.f))}`):'')+
+    (s.log.length?paper(`<div class="scroll">${tbl(['#','Guess written first','Test','What you saw','Ruled out'],s.log.map((l,i)=>{const b=ids.filter(x=>s.log.slice(0,i).every(q=>out(d.tests[q.t],x)===out(d.tests[q.t],s.f))),g=b.filter(x=>out(d.tests[l.t],x)!==out(d.tests[l.t],s.f));return[i+1,F(l.h).n,d.tests[l.t].n,E(out(d.tests[l.t],s.f)).split('\n')[0],g.map(x=>F(x).n).join(', ')||'nothing new']}))}</div>`,'Your diagnostic log'):'')+
+    (s.log.length&&!s.end?pc('3. Name the fault',`<div class="row">${ids.map(i=>`<button data-a="end" data-v="${i}" ${L.includes(i)?'':'style="opacity:.55"'}>${F(i).n}</button>`).join('')}</div>`):'')},
+  nums:s=>[[s.log.length,'tests run'],[left(s).length,'faults that still fit',left(s).length==1?'ok':'']],
+  say:s=>s.end===s.f?'You named the fault and your log shows how you proved it.':!s.log.length?'A fault is active. You see only what the user reports. Write a guess, then choose the test that can prove it wrong.':left(s).length==1?'Only one fault still fits everything you saw. Name it now.':`${left(s).length} faults still fit: ${left(s).map(i=>F(i).n).join(', ')}. Choose a test that gives a different answer for each of them.`};
+  return p}
+const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
+
+function LAB(L){
+  const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
+  P.forEach(p=>S[p.id]={...p.s});
+  const tabs=[...P.map(p=>[p.id,p.tab]),['results','Results'],['quiz','Quiz']],cur=()=>Math.max(0,tabs.findIndex(t=>'#'+t[0]===location.hash)),val=(x,...a)=>typeof x=='function'?x(...a):x??'';
+  document.body.innerHTML=`<header class="band" style="padding-bottom:0"><div class="in"><div class="top"><h1>Session ${META.n}: ${META.t}</h1><span>${META.co} · Virtual Lab ${L.id}</span><a href="index.html" id="home">All sessions</a></div><nav id="nav" aria-label="Parts of this lab">${tabs.map(t=>`<a href="#${t[0]}">${t[1]}</a>`).join('')}</nav></div></header><main>${P.map((p,k)=>`<section id="s-${p.id}" hidden><div class="band"><div class="in">${k?'':`<p class="aim"><b>Goal of this session:</b> ${META.d}</p>`}<div class="part">${p.part}</div><h2>${p.h}</h2><p>${p.intro}</p></div></div>
+<div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
+${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+<section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
+<section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
+<div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
+  if(window.name==='labview')$('home').hidden=true;
+  function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
+    SW=$('v-'+p.id).clientWidth||800;PL=[];
+    p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
+  const stop=()=>{clearInterval(timer);timer=0};
+  function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
+  function res(){$('hide').textContent=hide?'Show the answers':'Hide the answers';$('res').innerHTML=L.tables.map((t,k)=>`<div class="res">${t.cap?`<h3>${t.cap}</h3>`:''}<div class="scroll"><table><thead><tr>${t.head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${val(t.rows).map((r,i)=>`<tr data-r="${k}-${i}" class="${hide&&!veil[k+'-'+i]?'veil':''}">${r.map((c,j)=>`<td data-l="${E(t.head[j])}"><span>${c}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}
+  function quiz(){$('quiz').innerHTML=L.quiz.map((q,k)=>{const d=k in A;return`<div class="q"><h3>${q[0]}</h3>${q[1].map((_,j)=>{const i=(j+k+1)%q[1].length;return[q[1][i],i]}).map(([t,i])=>`<button data-q="${k}" data-i="${i}" ${d?'disabled style="opacity:1"':''} class="${d&&i==q[2]?'yes':d&&i==A[k]?'no':''}">${t}</button>`).join('')}${d?`<p><b>${A[k]==q[2]?'Correct.':'Not quite.'}</b> ${q[3]}</p>`:''}</div>`}).join('');const n=Object.keys(A).length,g=L.quiz.filter((q,k)=>A[k]===q[2]).length;$('score').innerHTML=n==L.quiz.length?`${tag(`${g} of ${n} correct`,g==n?'hi':'')}<button id="redo">Try again</button>`:'';
+    if(n==L.quiz.length)try{localStorage.setItem('cnnp-'+L.id,g+'/'+n)}catch{}}
+  function show(){stop();const k=cur();tabs.forEach((t,i)=>{$('s-'+t[0]).hidden=i!=k;const a=$('nav').children[i];i==k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});const a=$('nav').children[k];$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-60;$('prev').style.visibility=k?'visible':'hidden';$('next').textContent=k==tabs.length-1?'Start again':'Next: '+tabs[k+1][1];draw()}
+  addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+  const go=i=>{location.hash=tabs[(i+tabs.length)%tabs.length][0]};
+  document.addEventListener('input',e=>{const p=P[cur()],i=e.target.dataset.c;if(!p||i==null)return;const c=p.c[i];stop();S[p.id][c.k]=c.y=='v'?c.v[+e.target.value]:c.y=='r'?+e.target.value:e.target.value;p.fix?.(S[p.id],c.k);draw()});
+  document.addEventListener('click',e=>{const b=e.target.closest('button'),r=e.target.closest('tr.veil');if(r){veil[r.dataset.r]=1;return res()}if(!b)return;const p=P[cur()],d=b.dataset;
+    if(b.id=='next')return go(cur()+1);if(b.id=='prev')return go(cur()-1);if(b.id=='hide'){hide=!hide;veil={};return res()}if(b.id=='redo'){for(const k in A)delete A[k];return quiz()}
+    if(d.q!=null){A[d.q]=+d.i;quiz();return document.querySelector(`[data-q="${d.q}"]`)?.closest('.q').scrollIntoView({block:'nearest'})}
+    if(!p)return;const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
+    if(d.c!=null){const c=p.c[d.c];stop();s[c.k]=c.y=='t'?d.j=='1':c.o[d.j][0];p.fix?.(s,c.k);return draw()}
+    if(d.pl){if(d.pl=='play')return play(p);stop();s[p.play.k]=d.pl=='0'?0:Math.max(0,Math.min(p.play.max(s),s[p.play.k]+ +d.pl));return draw()}
+    if(d.a){stop();p.act[d.a](s,d.v);draw();const f=[...document.querySelectorAll(`#v-${p.id} [data-a="${d.a}"]`)].find(x=>x.dataset.v===d.v);return f?.focus({preventScroll:true})}
+    if(d.st!=null){stop();const q=p.steps[d.st];Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,structuredClone(p.s));typeof q.set=='function'?q.set(s):Object.assign(s,q.set);if(q.go)play(p);else draw();$('s-'+p.id).querySelector('.stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+  document.addEventListener('pointermove',e=>{const g=e.target.closest?.('svg[data-p]');if(!g){$('tip').hidden=true;return}const q=PL[g.dataset.p];if(!q)return;const b=g.getBoundingClientRect(),X=(e.clientX-b.left)*q.W/b.width,t=(X-q.L)/q.pw;if(t<0||t>1){$('tip').hidden=true;return}const x=q.inv(t),at=s=>s.p?s.p.reduce((m,a)=>Math.abs(q.px(a[0])-X)<Math.abs(q.px(m[0])-X)?a:m)[1]:s.f(x);
+    g.querySelector('.cur').setAttribute('d',`M${X} ${q.Tp}V${q.Tp+q.ph}`);const T=$('tip');T.innerHTML=`${E(q.o.xl||'x')}: ${E(q.FX(+x.toPrecision(3)))}<br>`+q.o.s.map(s=>`${E(s.n)}: <b>${E(q.FY(+(+at(s)).toPrecision(4)))}</b>`).join('<br>');T.hidden=false;T.style.left=Math.max(4,Math.min(innerWidth-T.offsetWidth-8,e.clientX+14))+'px';T.style.top=Math.max(4,e.clientY-T.offsetHeight-12)+'px'});
+  let w0=0;const ro=new ResizeObserver(()=>{if(Math.abs(innerWidth-w0)>4){w0=innerWidth;if(P[cur()])draw()}});ro.observe(document.body);
+  const start=d=>{if(d?.S)for(const k in d.S)if(S[k])Object.assign(S[k],d.S[k]);show()},H=window.claude?.hot;H?.snapshot?.(()=>({S}));start(H?.data);H?.ready?.(d=>{if(d?.S)start(d)});
+  window.__lab={L,S,P};
+}
+
+/* ===== Lab 9A ===== */
+{
+const M='11010011101100',xr=(a,b)=>a===b?'0':'1',dv=(m,g,n)=>{const d=[...m],o=[];for(let i=0;i<=m.length-g.length;i++)if(d[i]=='1'){const b=d.join('');for(let j=0;j<g.length;j++)d[i+j]=xr(d[i+j],g[j]);o.push({i,b,a:d.join('')})}return{o,r:d.slice(1-g.length).join('')}},z=r=>'0'.repeat(r);
+const inp=s=>s.w=='s'?M+z(s.g.length-1):M+dv(M+z(s.g.length-1),s.g).r;
+const miss=(b,r)=>b<=r?0:b==r+1?2**(1-r):2**-r,pat=s=>s.p=='all'?'1'.repeat(s.b):s.b<s.g.length?'1'.repeat(s.b):(s.g+z(s.b-s.g.length)).split('').map((c,i,a)=>s.b>s.g.length&&i>=s.b-s.g.length?xr(c,s.g[i-(s.b-s.g.length)]):c).join('');
+const lap=s=>s.h*s.u,pps=g=>g*1e9/672,sat=s=>lap(s)*Math.log(pps(s.g)*lap(s)/1e6)/Math.log(s.m),D={h:3,u:5,m:2,g:1};
+const MC={new:['Ping A to B, empty table',[['A','port 1','from the ping'],['B','port 2','from the answer']],['A','B','C','D'],'The switch does not know B yet, so it sends the first frame to <b>every</b> port. When A sends, the switch learns A. When B answers, it learns B.'],known:['Ping again',[['A','port 1','known'],['B','port 2','known']],['A','B'],'The table knows B, so only port 2 gets the frame. C sees nothing.'],old:['After 300 s of silence, one frame A to B',[['A','port 1','just learned again'],['B','–','deleted, too old']],['A','B','C','D'],'B was quiet for too long and its line was deleted. The frame goes to every port, and C can see it. This is called <b>unknown-unicast flooding</b>. It is normal.'],full:['D sends thousands of fake addresses',[['fake 1 … fake 8,000','port 4','from the attacker'],['A and B','–','no space left']],['A','B','C','D'],'The table is full. The switch cannot learn B, so it sends everything to everybody. D can now read the frames of A and B.'],sec:['The same attack with port security',[['A','port 1','known'],['B','port 2','known'],['D','port 4','only 2 addresses allowed, port closed']],['A','B'],'Port 4 may have only 2 addresses. The third one closes the port. The table stays healthy.']};
+LAB({id:'9A',title:'CRC and broadcast storms',sub:'The division that decides delivery, and the loop that has no brake',
+parts:[
+{id:'crc',tab:'CRC by hand',part:'Part 1, steps 1 to 4',h:'Divide the message, send the rest with it',
+ intro:'A cable can change bits. The sender divides the message by a fixed number, the <b>generator</b>. The rest of this division is the <b>CRC</b> or <b>FCS</b>, and it is sent at the end. This division is easy: there is no borrowing. You only compare bits. Same bits give 0, different bits give 1. This is <b>XOR</b>.',
+ s:{g:'1011',w:'s',k:99},c:[O('g','Generator',[['1011','1011'],['1101','1101'],['10011','10011']]),O('w','Who divides?',[['s','Sender: message and zeros'],['r','Receiver: message and CRC']])],fix:s=>{s.k=dv(inp(s),s.g).o.length},play:{k:'k',max:s=>dv(inp(s),s.g).o.length,name:'Divide step by step',ms:900},
+ view:s=>{const m=inp(s),q=dv(m,s.g),n=Math.min(s.k,q.o.length),r=s.g.length-1,hd=(i)=>i>=M.length?'h':'';const c=q.o[n-1];return pc(s.w=='s'?`Message and ${r} zeros`:'Message and CRC, as they arrive',bits(m,hd))+(c?pc(`Step ${n} of ${q.o.length}`,`<p>Put the generator below the first 1. Compare bit by bit.</p>${bits(c.b,i=>i>=c.i&&i<=c.i+r?'h':'d')}${bits(' '.repeat(c.i)+s.g+' '.repeat(m.length-c.i-r-1),i=>i>=c.i&&i<=c.i+r?'':'d')}<p style="margin:6px 0 2px">Result:</p>${bits(c.a,(i)=>i>=M.length&&n==q.o.length?'h':i<=c.i?'d':'')}`):'')+(n==q.o.length?pc('The rest',`<p style="font-size:30px;margin:0"><b>${q.r}</b> ${+q.r==0&&s.w=='r'?tag('zero: the frame is good','hi'):''}</p>`):'')},
+ nums:s=>[[dv(inp(s),s.g).r,'rest of the division','ok'],[dv(inp(s),s.g).o.length,'XOR steps'],[s.g.length-1,'bits in the CRC']],
+ say:s=>s.w=='r'?'The receiver divides <b>everything</b> that it got, CRC included. The rest must be zero. It does not need to calculate the CRC again and compare.':`The generator has ${s.g.length} bits, so its degree is ${s.g.length-1} and the CRC has ${s.g.length-1} bits. CRC-32 has degree 32 and so 32 bits.`,
+ tip:'The CRC always has one bit less than the generator.',
+ steps:[
+ {n:'1',t:'Generator 1011',d:'Go through the division.',set:{k:0},go:1,o:'Rest: <b>100</b>.',w:'Three zeros are added first, because the degree is 3.'},
+ {n:'2',t:'Do it on paper',d:'Write the same steps with a pen.',set:{k:3},o:'The same rest: <b>100</b>.',w:'Each step is one XOR. Nothing is borrowed.'},
+ {n:'3',t:'Now the receiver',d:'Add the rest to the message and divide again.',set:{w:'r'},o:'Rest: <b>000</b>.',w:'Adding the rest makes the number divisible. So “zero” means “no error found”.'},
+ {n:'4',t:'Other generators',d:'Try 1101 and 10011.',set:{g:'10011'},o:()=>mini(['Generator','Steps','Rest','CRC length'],['1011','1101','10011'].map(g=>{const q=dv(M+z(g.length-1),g);return[g,q.o.length,q.r,g.length-1+' bits']})),w:'Degree of the generator = length of the CRC. The number of steps depends on where ones appear.'}]},
+{id:'err',tab:'Which errors are found?',part:'Part 2, steps 1 to 4',h:'Break some bits. Does the receiver notice?',
+ intro:'Noise often damages several bits in a row. This is a <b>burst</b>. A CRC finds every burst that is not longer than its degree. For longer bursts there is a small chance to miss it.',
+ s:{g:'1011',b:1,at:3,p:'all'},c:[R('b','Burst length',1,8,1,v=>v+(v==1?' bit':' bits')),R('at','First damaged bit',0,9,1,v=>'bit '+(v+1)),O('p','Damage',[['all','every bit in the burst'],['bad','the unlucky pattern']]),O('g','Generator',[['1011','1011 (degree 3)'],['10011','10011 (degree 4)']])],
+ view:s=>{const r=s.g.length-1,f=M+dv(M+z(r),s.g).r,e=pat(s),bad=[...f].map((c,i)=>i>=s.at&&i<s.at+s.b&&e[i-s.at]=='1'?xr(c,'1'):c).join(''),q=dv(bad,s.g).r,ok=+q!=0;return pc('Sent',bits(f,i=>i>=M.length?'h':''))+pc('Received, red bits are wrong',bits(bad,i=>bad[i]!=f[i]?'x':''))+pc('The receiver divides',`<p style="font-size:22px">Rest <b>${q}</b> ${tag(ok?'error found, frame thrown away':'zero: error NOT found','hi bad'.split(' ')[ok?0:1])}</p>`)+pc('Chance to miss a random burst',bars(range(1,8).map(b=>[b+(b==1?' bit':' bits'),miss(b,r),miss(b,r)?(miss(b,r)*100).toFixed(2).replace(/\.?0+$/,'')+'%':'0, always found',b==s.b?'hi':'']),{max:.3,pad:140}))},
+ nums:s=>{const r=s.g.length-1;return[[miss(s.b,r)||'0','chance to miss it',s.b<=r?'ok':'bad'],[r,'bits: longest burst that is always found']]},
+ say:s=>{const r=s.g.length-1;return s.b<=r?`A burst of ${s.b} is not longer than ${r}. It is always found.`:s.b==r+1?`${s.b} bits: exactly <b>one</b> pattern can hide, and it is the generator itself. There are ${2**(r-1)} possible patterns, so the chance is 1 of ${2**(r-1)}.`:`For longer bursts, 1 of ${2**r} patterns divides without a rest and is missed.`},
+ tip:'Degree 32 finds every burst up to 32 bits. It misses longer ones with a chance of 1 in 4.3 billion.',
+ steps:[
+ {n:'1',t:'One wrong bit',d:'Generator 1011.',set:{},o:'<b>Found.</b> Chance to miss: 0.',w:'A single bit can never be divided by a generator with two or more ones.'},
+ {n:'2',t:'Bursts from 1 to 8 bits',d:'Where does “always” end?',set:{b:4,p:'bad'},o:mini(['Burst','Chance to miss'],[1,2,3,4,5,6,7,8].map(b=>[b,miss(b,3)?miss(b,3):'0'])),w:'It ends at <b>4 bits</b>, which is degree + 1. The pattern that hides is 1011, the generator.'},
+ {n:'3',t:'Move the burst',d:'Keep the length and change the position.',set:{b:4,p:'bad',at:8},o:'The position <b>does not matter</b>.',w:'Moving the burst only adds zeros at the end. Zeros do not make a number divisible by 1011.'},
+ {n:'4',t:'CRC-32',d:'Use the same rule for degree 32.',set:{b:3},o:'Always found up to <b>32 bits</b>. Longer ones are missed with 2<sup>−32</sup> = 2.33 × 10<sup>−10</sup>.',w:'2<sup>−32</sup> = 1 of 4,294,967,296.'}]},
+{id:'storm',tab:'The storm',part:'Part 3, steps 1 to 4',h:'One frame becomes millions',
+ intro:'Three switches are connected in a circle. A <b>broadcast</b> frame goes to every port. In a circle it comes back and is copied again. An Ethernet frame has no counter that stops it. (An IP packet has one, the TTL.) This is a <b>broadcast storm</b>.',
+ s:{...D,k:12},c:[O('g','Link speed',[[1,'1 Gbit/s'],[10,'10 Gbit/s'],[100,'100 Gbit/s']]),O('m','Copies for each lap',[[2,'×2'],[4,'×4'],[8,'×8']]),V('h','Switches in the circle',[2,3,4,6,8,12]),V('u','Time for each switch',[1,5,10,20,50],v=>v+' µs')],fix:s=>{s.k=Math.ceil(sat(s)/lap(s))},play:{k:'k',max:s=>Math.ceil(sat(s)/lap(s)),name:'Send one broadcast',ms:500},
+ view:s=>{const t=sat(s),X=Math.max(200,t*1.3),n=s.m**s.k;return net({a:[50,8,'Switch 1',s.k>6?'bad':'hi'],b:[90,92,'Switch 2',s.k>6?'bad':''],c:[10,92,'Switch 3',s.k>6?'bad':'']},[{a:'a',b:'b',t:'hi',l:N(n)+(n==1?' copy':' copies')},{a:'b',b:'c',t:'hi'},{a:'c',b:'a',t:'hi',l:'lap '+s.k}],190)+plot({t:'Storm',x:[0,X],y:[1e4,1e10,1],xl:'microseconds after the first broadcast',yl:'Frames per second (each line is 10 times more)',s:[{n:'frames',c:COL.b,f:x=>s.m**(x/lap(s))/lap(s)*1e6}],hl:[{y:pps(s.g),l:'link is full: '+N(pps(s.g))+' frames/s',left:1}],vl:[{x:t,l:t.toFixed(1)+' µs',dy:200}]})},
+ nums:s=>[[lap(s)+' µs','for one lap'],[sat(s).toFixed(1)+' µs','until the link is full','bad'],[N(250000/sat(s)),'times faster than you can react (0.25 s)']],
+ say:s=>`After ${sat(s).toFixed(0)} µs the link is full and nothing else can pass. ${s.g>1?'A link 10 times faster gives only about 50 µs more, because the storm doubles again and again.':'You cannot react to this, and no monitoring system can.'}`,
+ tip:'The protection must be active <b>before</b> the loop exists: spanning tree, BPDU Guard and storm control.',
+ steps:[
+ {n:'1',t:'Three switches, 1 Gbit/s',d:'5 µs for each switch, ×2 for each lap.',set:{k:0},go:1,o:'Lap <b>15 µs</b>. Link full after <b>67.2 µs</b>.',w:'About 4.5 laps are enough.'},
+ {n:'2',t:'Faster links',d:'Try 10 and 100 Gbit/s.',set:{g:10,k:8},o:()=>mini(['Link','Full after'],[1,10,100].map(g=>[g+' Gbit/s',sat({...D,g}).toFixed(1)+' µs'])),w:'10 times more speed is only 3.3 more doublings.'},
+ {n:'3',t:'Four copies for each lap',d:'What matters more, copies or speed?',set:{m:4,k:3},o:()=>`<b>${sat({...D,m:4}).toFixed(1)} µs</b>, half of the time. The number of copies matters more.`,w:'It is multiplied in every lap. The speed counts only once.'},
+ {n:'4',t:'Compare with a human',d:'Write the time in a form that people understand.',set:{},o:'0.000067 seconds. An eye blink is about 1,500 times longer.',w:'Nobody can pull a cable that fast. So the switch must protect itself.'}]},
+{id:'mac',tab:'How a switch learns',part:'Part 4, steps 1 to 4',h:'Who gets the frame?',
+ intro:'A switch has a table: which MAC address is behind which port? It learns from the <b>source</b> address of each frame. If it does not know the receiver, it sends the frame to all ports. A line that is not used for 300 s is deleted.',
+ s:{m:'new'},c:[O('m','What happens?',Object.entries(MC).map(([k,v])=>[k,v[0]]),1)],
+ view:s=>{const x=MC[s.m],g=n=>x[2].includes(n),at=s.m=='full'||s.m=='sec';return net({s:[50,50,'Switch',s.m=='full'?'bad':''],A:[10,10,'A','hi','port 1'],B:[90,10,'B','hi','port 2'],C:[10,90,'C',g('C')?'bad':'off',g('C')?'port 3: sees it too':'port 3: sees nothing'],D:[90,90,at?'D attacker':'D',g('D')?'bad':'off',s.m=='sec'?'port 4: closed':g('D')?'port 4: sees it too':'port 4: sees nothing']},['A','B','C','D'].map(n=>({a:'s',b:n,t:n=='A'||n=='B'?'ok':g(n)?'hi':'off',x:s.m=='sec'&&n=='D'})),260)+paper(tbl(['MAC address','Port','Learned'],x[1]),'Table of the switch')},
+ nums:s=>[[MC[s.m][2].length-1,MC[s.m][2].length==2?'port gets the frame for B':'ports get the frame for B',MC[s.m][2].length==2?'ok':'bad']],say:s=>MC[s.m][3],
+ tip:'A switch with a full table works like an old hub: everybody hears everything.',
+ steps:[
+ {n:'1',t:'Empty the table and ping',d:'Print the table at once.',set:{},o:'Two entries: <b>A</b> from the question and <b>B</b> from the answer.',w:'The switch looks only at source addresses.',cmd:'bridge fdb flush dev br0\nping -c1 10.20.36.2      # on A\nbridge fdb show br br0 | grep -v permanent'},
+ {n:'2',t:'Wait until the entry is old',d:'Send one frame from A to B. Capture on the port of C.',set:{m:'old'},o:'<b>C sees the frame.</b>',w:'The line for B is gone. The switch asks nobody. It just sends the frame everywhere.',cmd:'ip link set br0 type bridge ageing_time 1000      # 10 s for the test\nsleep 15\ntcpdump -e -n -i eth0      # on C'},
+ {n:'3',t:'Fill the table',d:'Use many random source addresses. Only in your own test network!',set:{m:'full'},o:'Every frame goes to <b>all</b> ports.',w:'There is no space to learn B.',cmd:'ip link set br0 type bridge fdb_max_learned 64      # a small table (Linux 6.7 or newer)\nmacof -i eth0 -n 200'},
+ {n:'4',t:'Why port security exists',d:'Write one sentence.',set:{m:'sec'},o:'“If one port may learn only a few addresses, one attacker cannot fill the table and read the traffic of others.”',w:'The limit stops the attack at the first port.'}]}],
+tables:[{head:['Experiment','Observed','Why'],rows:()=>[['Rest with generator 1011','100','Degree 3 gives 3 bits.'],['Divide message and CRC','000','The rest makes the number divisible.'],['Burst length where “always found” ends','4 bits (degree + 1)','The pattern 1011 is the generator itself. Chance 0.25.'],['Storm: link full at 1, 10, 100 Gbit/s',[1,10,100].map(g=>sat({...D,g}).toFixed(1)).join(', ')+' µs','The storm grows by doubling.'],['Storm with ×4 for each lap',sat({...D,m:4}).toFixed(1)+' µs','×4 is two doublings in each lap.'],['Frame seen on a third port after ageing?','Yes','The line for B was deleted, so the switch sends to all ports.']]}],
+quiz:[['The receiver divides a frame and the rest is 000. What does it do?',['It accepts the frame','It throws it away','It asks again'],0,'Zero means that no error was found.'],
+['A generator has degree 16. Which bursts are always found?',['Up to 8 bits','Up to 16 bits','All'],1,'The degree is the limit.'],
+['Will a 100 Gbit/s link survive a storm?',['Yes, it is fast enough','No, it only lasts about 0.1 ms longer','Only at night'],1,'Doubling beats every link speed.'],
+['Why does C see a frame for B?',['The switch is broken','The switch does not know B at the moment','C is the gateway'],1,'It sends unknown addresses to all ports.']]});
+}
+</script></body></html>

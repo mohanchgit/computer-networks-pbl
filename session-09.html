@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Session 9: TCP state machine, sequence numbers, and reassembler</title>
+<meta name="claude:search" content="Interactive simulator for a computer networks lab: TCP state machine, sequence numbers, and reassembler. Learners move sliders, press Show this step for each lab step, read what happened and why, then check a filled results table and a short quiz. White charts and diagrams sit on a cobalt blue stage. Also known as a virtual networking lab.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rubik:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1030);--ink:light-dark(#111a44,#eef1ff);--soft:light-dark(#4a5377,#b4bde6);--line:light-dark(#cfd6f3,#2d3878);--stage:light-dark(#2340d9,#1c33b4);--deep:light-dark(#182ea8,#12227f);--tink:#111a44;--mark:#ffd23f;--bad:#ff5a36;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:24px max(5vw,16px)}.in{max-width:1160px;margin:auto}
+h1{font-size:22px;font-weight:600;margin:0}h2{font-size:clamp(28px,4.6vw,44px);line-height:1.08;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h3{font-size:19px;font-weight:600;margin:0 0 6px}p{margin:0 0 10px;max-width:68ch}
+.top{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:12px}.top span{color:var(--soft)}.top a{color:var(--ink);margin-left:auto;padding:8px 0}.top a+a{margin-left:0}
+nav{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}
+nav a{flex:none;padding:10px 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500;border:1px solid var(--line)}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{background:var(--stage);color:#fff}.stage a{color:#fff}
+button,select,input{font:inherit}button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #ffffff80;background:transparent;color:#fff;cursor:pointer;font-weight:500;font-size:16px}
+button:hover{background:#ffffff1f}button[aria-pressed=true]{background:#fff;color:var(--tink);border-color:#fff}
+button.go{background:var(--mark);color:var(--tink);border-color:var(--mark);font-weight:600;padding-inline:22px}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}.plain :focus-visible,nav :focus-visible,.top :focus-visible{outline-color:#2340d9}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px 26px;margin-bottom:18px;align-items:start}
+.ctl>div>b{display:block;font-weight:500;font-size:15px;margin-bottom:6px}.ctl b i{font-style:normal;font-weight:600;font-size:19px;margin-left:4px}
+.ctl .w{grid-column:1/-1}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--mark);height:36px;margin:0;display:block}
+input[type=text]{width:100%;min-height:44px;border:0;border-radius:6px;padding:8px 12px;font:700 16px var(--mono);background:#fff;color:var(--tink)}
+.play{margin-bottom:16px}
+.nums{display:flex;flex-wrap:wrap;gap:12px 34px;margin:16px 0 0}.nums div{font-size:15px;max-width:230px}.nums b{display:block;font-size:clamp(25px,3.4vw,36px);font-weight:600;line-height:1.12;overflow-wrap:anywhere}
+.nums .bad b{color:#1d0700;background:var(--bad);border-radius:5px;padding:0 8px;margin-left:-8px;width:fit-content}.nums .ok b{color:var(--mark)}
+.paper{background:#fff;color:var(--tink);border-radius:6px;padding:14px;margin:0 0 14px;overflow-x:auto}.paper svg{display:block;width:100%}.paper h4,.pc h4{margin:0 0 8px;font-size:16px;font-weight:600}
+.pc{background:var(--deep);border-radius:10px;padding:14px 16px;margin-bottom:14px}.pc p:last-child{margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}.cols>*{margin-bottom:0}.cols{margin-bottom:14px}
+.key2{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-bottom:6px}.key2 i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:fixed;pointer-events:none;background:var(--tink);color:#fff;font-size:14px;padding:6px 10px;border-radius:6px;z-index:9;line-height:1.4}
+.strip{display:flex;gap:2px;min-width:300px}.strip>div{overflow:hidden;color:#fff;font-size:14px;text-align:center;padding:10px 2px;min-width:4px;white-space:nowrap;border-radius:3px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:10px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.bars{display:grid;grid-template-columns:minmax(84px,auto) 1fr;gap:7px 12px;align-items:center;font-size:15px}.bars>div{display:flex;align-items:center;gap:8px;white-space:nowrap}.bars s{display:block;height:24px;background:#ffffff80;min-width:2px;flex:none;border-radius:0 4px 4px 0}
+.bars .hi s{background:var(--mark)}.bars .hi{font-weight:600}.bars .bad s{background:var(--bad)}.paper .bars s{background:#2340d9}.paper .bars .hi s{background:#e4572e}.bars>span{max-width:190px;line-height:1.25}
+.bits{display:flex;flex-wrap:wrap;gap:3px 0;font:700 15px/1 var(--mono)}.bits i{font-style:normal;width:17px;height:28px;display:grid;place-items:center;border-right:1px solid #dfe4f8;background:#fff;color:var(--tink)}
+.bits .h{background:var(--mark)}.bits .x{background:var(--bad)}.bits .d{opacity:.3}.bits .g{margin-right:7px}
+.tag{display:inline-block;font-weight:600;font-size:clamp(19px,2.4vw,25px);line-height:1.2;padding:7px 13px;border-radius:6px;background:#fff;color:var(--tink);margin:0 8px 8px 0}.tag.bad{background:var(--bad);color:#1d0700}.tag.hi{background:var(--mark)}
+.term{background:#0b1030;color:#dfe6ff;border-radius:8px;padding:12px 14px;font:500 14px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}.term b{color:var(--mark)}
+.grid{display:grid;gap:3px}.grid i{font-style:normal;min-height:34px;display:grid;place-items:center;background:#ffffff26;border-radius:3px;font-size:13px}.grid .a{background:#fff;color:var(--tink)}.grid .h{background:var(--mark);color:var(--tink)}.grid .x{background:var(--bad);color:#1d0700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,3vw,40px);align-items:start}.key{border-top:3px solid var(--ink);padding-top:12px}
+.part{font-size:16px;color:var(--soft);margin:0 0 6px}
+.steps h2{font-size:clamp(25px,3.4vw,32px)}
+.st{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1.15fr);gap:8px 22px;padding:22px 0;border-top:1px solid var(--line)}
+.st>b{font-size:26px;line-height:1.1;white-space:nowrap;font-weight:600}.st h3{margin-bottom:8px}.st dl{margin:0}.st dt{font-weight:600;font-size:15px}.st dd{margin:0 0 10px;max-width:62ch}
+details{grid-column:2/-1}summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+pre{overflow-x:auto;margin:0 0 8px;background:var(--stage);color:#fff;padding:14px;border-radius:8px;font:500 14px/1.6 var(--mono)}
+.plain button{color:var(--ink);border-color:var(--soft)}.plain button:hover{background:var(--line)}.plain button.go{color:var(--tink);border-color:var(--mark)}.plain button.go:hover{background:var(--mark)}
+.nx{display:flex;justify-content:space-between;gap:10px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px}th{text-align:left;font-weight:600;padding:8px 14px 8px 0;border-bottom:2px solid currentColor;vertical-align:bottom}td{vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+.mini{width:auto;font-size:15px;margin:4px 0}.mini td,.mini th{padding:4px 16px 4px 0}
+.paper tr.h td{background:var(--mark)}.paper td:first-child,.paper th:first-child{padding-left:6px}tr.f td{opacity:.35}
+.res{margin-bottom:34px}.res td:nth-child(2){font-weight:600}.veil td:not(:first-child)>*{visibility:hidden}.veil{cursor:pointer}.veil td:nth-child(2)::before{content:"Tap to show";font-weight:400;text-decoration:underline}.veil td:nth-child(2)>*{display:none}
+.q{margin-bottom:26px}.q button{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400}.q button.yes{background:#fff;color:var(--tink)}.q button.no{background:var(--bad);color:#1d0700;border-color:var(--bad)}.q p{margin-top:8px}
+code{font:500 .92em var(--mono);overflow-wrap:anywhere}
+@media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+</style></head><body>
+<script>
+const META={"n":9,"id":"6A","co":"CO2","t":"TCP state machine, sequence numbers, and reassembler","d":"Implement and analyze TCP connection states, sequence number handling, and out-of-order segment reassembly."};
+/* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
+   A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
+const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
+const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* ---- controls ---- */
+const R=(k,l,min,max,step,f)=>({y:'r',k,l,min,max,step,f}),         // slider
+ V=(k,l,v,f)=>({y:'v',k,l,v,f}),                                    // slider over a list of values
+ O=(k,l,o,w)=>({y:'o',k,l,o,w}),                                    // choose one
+ T=(k,l)=>({y:'t',k,l}),                                            // on / off
+ X=(k,l)=>({y:'x',k,l});                                            // text
+/* ---- drawing helpers, all return HTML ---- */
+const paper=(h,t)=>`<div class="paper">${t?`<h4>${t}</h4>`:''}${h}</div>`,pc=(t,h)=>`<div class="pc">${t?`<h3>${t}</h3>`:''}${h}</div>`,
+ cols=(...a)=>`<div class="cols">${a.join('')}</div>`,tag=(t,c)=>`<span class="tag ${c||''}">${t}</span>`,term=t=>`<div class="term">${t}</div>`,
+ mini=(h,r)=>`<div class="scroll"><table class="mini"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`,
+ tbl=(h,r,c)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map((a,i)=>`<tr class="${c?c(i):''}">${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`,
+ strip=p=>{const t=p.reduce((a,x)=>a+x[1],0);return`<div class="strip">${p.map(x=>`<div style="flex:${x[1]} 1 0;background:${COL[x[2]]||x[2]}">${x[1]/t>.09?E(x[0]):'&nbsp;'}</div>`).join('')}</div><div class="leg">${p.map(x=>`<span><i style="background:${COL[x[2]]||x[2]}"></i>${E(x[0])}: ${N(x[1],x[1]%1?1:0)}${x[3]||' B'}</span>`).join('')}</div>`},
+ bars=(r,o={})=>{const m=o.max||Math.max(...r.map(x=>x[1]),1e-12),w=v=>o.log?Math.max(0,Math.log10(Math.max(v,o.min||1)/(o.min||1))/Math.log10(m/(o.min||1))):v/m;return`<div class="bars">${r.map(x=>`<span>${x[0]}</span><div class="${x[3]||''}"><s style="width:calc((100% - ${o.pad||110}px)*${Math.min(1,w(x[1])).toFixed(4)})"></s>${x[2]}</div>`).join('')}</div>`},
+ bits=(s,f=()=>'',g=0)=>`<div class="bits">${[...s].map((c,i)=>`<i class="${f(i,c)} ${g&&(i+1)%g==0?'g':''}">${E(c)}</i>`).join('')}</div>`;
+let PL=[],SW=800;
+function plot(o){ // o: x:[a,b,log] y:[a,b,log] s:[{n,c,f|p,dash}] m:[{x,y,l}] vl hl xl yl fx fy
+  const W=Math.max(300,Math.min(1130,SW)-30),H=o.h||Math.max(230,Math.min(340,W*.42)),L=62,B=44,Tp=14,Rt=16,pw=W-L-Rt,ph=H-B-Tp,lg=Math.log10;
+  const ax=(a,l)=>v=>a[2]?(lg(Math.max(v,a[0]/1e3))-lg(a[0]))/(lg(a[1])-lg(a[0])):(v-a[0])/(a[1]-a[0]),fx=ax(o.x),fy=ax(o.y),cl=v=>Math.max(0,Math.min(1,v)),px=v=>L+pw*cl(fx(v)),py=v=>Tp+ph*(1-cl(fy(v)));
+  const inv=t=>o.x[2]?10**(lg(o.x[0])+t*(lg(o.x[1])-lg(o.x[0]))):o.x[0]+t*(o.x[1]-o.x[0]);
+  const tk=a=>{if(a[2]){const r=[];for(let e=Math.ceil(lg(a[0])-1e-9);e<=lg(a[1])+1e-9;e++)r.push(10**e);return r.length>8?r.filter((_,i)=>i%2==0):r}const s=(a[1]-a[0])/5,p=10**Math.floor(lg(s)),q=[1,2,2.5,5,10].find(k=>k*p>=s)*p,r=[];for(let v=Math.ceil(a[0]/q)*q;v<=a[1]+q*1e-6;v+=q)r.push(+v.toPrecision(10));return r};
+  const sh=v=>{const a=Math.abs(v);return a>=1e9?+(v/1e9).toPrecision(3)+'G':a>=1e6?+(v/1e6).toPrecision(3)+'M':a>=1e4?+(v/1e3).toPrecision(3)+'k':a&&a<1e-3?v.toExponential(0):String(+v.toPrecision(4))},FX=o.fx||sh,FY=o.fy||sh;
+  const id=PL.push({o,L,pw,inv,px,FX,FY,W,Tp,ph})-1;
+  const path=s=>{let p=s.p;if(!p){p=[];for(let i=0;i<=220;i++){const x=inv(i/220);p.push([x,s.f(x)])}}return p.filter(a=>isFinite(a[1])).map((a,i)=>(i?'L':'M')+px(a[0]).toFixed(1)+' '+py(a[1]).toFixed(1)).join('')};
+  const HL='stroke="#fff" stroke-width="4" paint-order="stroke"',tx=(x,y,t,a='middle',e='')=>`<text x="${x}" y="${y}" text-anchor="${a}" ${e}>${E(t)}</text>`;
+  return paper(`${o.s.length>1?`<div class="key2">${o.s.map(s=>`<span><i style="background:${s.c||COL.a}"></i>${E(s.n)}</span>`).join('')}</div>`:''}<svg data-p="${id}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-size="13" fill="#4a5377" role="img" aria-label="${E((o.t||'Chart')+': '+(o.yl||'')+' against '+(o.xl||''))}">
+${tk(o.y).map(v=>`<path d="M${L} ${py(v)}H${W-Rt}" stroke="#e3e7f7"/>${tx(L-8,py(v)+4,FY(v),'end')}`).join('')}${tk(o.x).map(v=>tx(px(v),H-B+18,FX(v))).join('')}
+<path d="M${L} ${Tp+ph}H${W-Rt}" stroke="#8a93b5"/>${tx(Math.min(L+pw/2,W-6-Math.min(W-12,(o.xl||'').length*6.6)/2),H-6,o.xl||'','middle',(o.xl||'').length*6.6>W-12?`font-size="${((W-12)/(o.xl.length*.51)).toFixed(1)}"`:'')}
+${o.s.map(s=>`<path d="${path(s)}" fill="none" stroke="${s.c||COL.a}" stroke-width="2.2" stroke-linejoin="round" ${s.dash?'stroke-dasharray="7 5"':''}/>`).join('')}
+${(o.hl||[]).map(h=>`<path d="M${L} ${py(h.y)}H${W-Rt}" stroke="#8a93b5" stroke-dasharray="5 4"/>${tx(h.left?L+6:W-Rt-4,py(h.y)-6,h.l,h.left?'start':'end',HL)}`).join('')}
+${(o.vl||[]).map(h=>`<path d="M${px(h.x)} ${Tp}V${Tp+ph}" stroke="#8a93b5" stroke-dasharray="5 4"/>${tx(px(h.x)+(fx(h.x)>.55?-6:6),Tp+(h.dy||14),h.l,fx(h.x)>.55?'end':'start',HL)}`).join('')}
+${(o.m||[]).map(m=>{const X=px(m.x),Y=py(m.y),r=fx(m.x)>.6;return`<circle cx="${X}" cy="${Y}" r="7" fill="#ffd23f" stroke="#111a44" stroke-width="2"/>${m.l?tx(X+(r?-12:12),Math.max(Tp+14,Y-10),m.l,r?'end':'start','font-weight="600" font-size="14" fill="#111a44" stroke="#fff" stroke-width="4" paint-order="stroke"'):''}`}).join('')}
+<path class="cur" stroke="#111a44" stroke-width="1"/></svg>`,o.yl)}
+function lad(names,ms,upto=99){ // ms: {a,b,t,c,x}  a,b = column numbers, x = lost before arriving, t2 = small note
+  const W=Math.max(320,Math.min(900,SW)-30),n=names.length,x=i=>n==1?W/2:60+(W-120)*i/(n-1),rh=38,H=40+ms.length*rh+8;
+  return paper(`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-size="14" fill="#111a44" style="max-width:${W}px;margin:auto">${names.map((m,i)=>`<text x="${x(i)}" y="16" text-anchor="middle" font-weight="600">${E(m)}</text><path d="M${x(i)} 26V${H}" stroke="#8a93b5" stroke-width="2"/>`).join('')}
+${ms.map((m,i)=>{if(i>=upto)return'';const y=44+i*rh+14,c=m.x?'#c93a17':m.c||'#2340d9',a=x(m.a),b=m.x?(a+x(m.b))/2:x(m.b),d=b>a?-1:1;if(m.a===m.b)return`<text x="${W/2}" y="${y}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" fill="#4a5377">${E(m.t)}</text>`;return`<path d="M${a} ${y}H${b}" stroke="${c}" stroke-width="${i==upto-1?4:2.2}"/><path d="M${b} ${y}l${d*10} -6v12z" fill="${c}"/>${m.x?`<text x="${b-d*12}" y="${y+7}" text-anchor="middle" font-size="22" font-weight="600" fill="${c}">×</text>`:''}<text x="${(a+x(m.b))/2}" y="${y-7}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke">${E(m.t)}</text>`}).join('')}</svg>`)}
+function net(nodes,links,h=260,o={}){ // nodes {id:[x%,y%,label,tone,small]} links [{a,b,l,t,x}] tone hi bad off
+  const W=Math.max(320,Math.min(o.w||900,SW)-30),X=n=>50+(W-100)*nodes[n][0]/100,Y=n=>32+(h-64)*nodes[n][1]/100,f={hi:'#ffd23f',bad:'#ff5a36',off:'#e3e7f7'},ls={hi:'#e4572e',bad:'#c93a17',off:'#ccd3ec',ok:'#0c8f6a'};
+  return paper(`<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" font-size="14" fill="#111a44" style="max-width:${W}px;margin:auto">${links.map(l=>{const a=[X(l.a),Y(l.a)],b=[X(l.b),Y(l.b)],k=l.at||.5,m=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];return`<path d="M${a}L${b}" stroke="${ls[l.t]||'#8a93b5'}" stroke-width="${l.t=='hi'?5:2.5}" ${l.t=='off'||l.x?'stroke-dasharray="6 5"':''}/>${l.x?`<text x="${m[0]}" y="${m[1]+8}" text-anchor="middle" font-size="26" font-weight="600" fill="#c93a17">×</text>`:''}${l.l!=null?`<text x="${m[0]}" y="${m[1]+(l.x?-12:-7)}" text-anchor="middle" stroke="#fff" stroke-width="6" paint-order="stroke" font-weight="600">${E(l.l)}</text>`:''}`}).join('')}
+${Object.values(nodes).map(n=>{const x=50+(W-100)*n[0]/100,y=32+(h-64)*n[1]/100,w=Math.max(52,n[2].length*8.6+16);return`<rect x="${x-w/2}" y="${y-17}" width="${w}" height="34" rx="7" fill="${f[n[3]]||'#2340d9'}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-weight="600" fill="${f[n[3]]?'#111a44':'#fff'}">${E(n[2])}</text>${n[4]!=null?`<text x="${x}" y="${y+33>h-2?y-23:y+33}" text-anchor="middle" font-size="13" stroke="#fff" stroke-width="4" paint-order="stroke">${E(n[4])}</text>`:''}`}).join('')}</svg>`)}
+/* ---- fault finding game: used by every Fault Bank lab ----
+   faults {id:{n,sym,fix,why}}   tests [{id,n,cmd,out:{fault:text,_:text}}] */
+function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F=f=>d.faults[f];
+  const left=s=>ids.filter(i=>s.log.every(l=>out(d.tests[l.t],i)===out(d.tests[l.t],s.f)));
+  const p={...d,s:{f:d.first||ids[0],hy:'',log:[],end:''},c:[],
+  act:{new:s=>{let n;do n=ids[Math.floor(Math.random()*ids.length)];while(ids.length>1&&n===s.f);s.f=n;s.hy='';s.log=[];s.end=''},hy:(s,v)=>{s.hy=v},test:(s,v)=>{s.log=[...s.log,{t:+v,h:s.hy}];s.hy=''},end:(s,v)=>{s.end=v},again:s=>{s.hy='';s.log=[];s.end=''}},
+  view:s=>{const L=left(s),last=s.log[s.log.length-1];
+    return`<div class="row play"><button class="go" data-a="new">Break something at random</button><button data-a="again">Clear the log</button></div>`+
+    pc('The user says',`<p style="font-size:19px">${F(s.f).sym}</p>`)+
+    (s.end?pc('',tag(s.end===s.f?'Correct':'Not this one',s.end===s.f?'hi':'bad')+(s.end===s.f?`<h3>${F(s.f).n}</h3><p>${F(s.f).why}</p><p><b>Fix:</b> ${F(s.f).fix}</p><p><b>Check:</b> run the same tests again and compare them with your healthy baseline.</p>`:`<p>${L.includes(s.end)?'Your tests do not prove this yet. Another fault still fits everything you have seen.':'Look at the log. One of your tests already ruled this out.'}</p><button data-a="end" data-v="">Keep looking</button>`)):
+    `<div class="cols">${pc('1. What do you suspect?',`<p>Choose your guess <b>before</b> you test.</p><div class="row">${ids.map(i=>`<button data-a="hy" data-v="${i}" aria-pressed="${s.hy===i}">${F(i).n}</button>`).join('')}</div>`)}${pc('2. Run a test',`<p>${s.hy?'Now pick one test.':'The tests unlock when you have written down a guess.'}</p><div class="row">${d.tests.map((t,i)=>`<button data-a="test" data-v="${i}" ${!s.hy||s.log.some(l=>l.t===i)?'disabled':''}>${t.n}</button>`).join('')}</div>`)}</div>`)+
+    (last?term(`<b>$ ${E(d.tests[last.t].cmd)}</b>\n${E(out(d.tests[last.t],s.f))}`):'')+
+    (s.log.length?paper(`<div class="scroll">${tbl(['#','Guess written first','Test','What you saw','Ruled out'],s.log.map((l,i)=>{const b=ids.filter(x=>s.log.slice(0,i).every(q=>out(d.tests[q.t],x)===out(d.tests[q.t],s.f))),g=b.filter(x=>out(d.tests[l.t],x)!==out(d.tests[l.t],s.f));return[i+1,F(l.h).n,d.tests[l.t].n,E(out(d.tests[l.t],s.f)).split('\n')[0],g.map(x=>F(x).n).join(', ')||'nothing new']}))}</div>`,'Your diagnostic log'):'')+
+    (s.log.length&&!s.end?pc('3. Name the fault',`<div class="row">${ids.map(i=>`<button data-a="end" data-v="${i}" ${L.includes(i)?'':'style="opacity:.55"'}>${F(i).n}</button>`).join('')}</div>`):'')},
+  nums:s=>[[s.log.length,'tests run'],[left(s).length,'faults that still fit',left(s).length==1?'ok':'']],
+  say:s=>s.end===s.f?'You named the fault and your log shows how you proved it.':!s.log.length?'A fault is active. You see only what the user reports. Write a guess, then choose the test that can prove it wrong.':left(s).length==1?'Only one fault still fits everything you saw. Name it now.':`${left(s).length} faults still fit: ${left(s).map(i=>F(i).n).join(', ')}. Choose a test that gives a different answer for each of them.`};
+  return p}
+const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
+
+function LAB(L){
+  const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
+  P.forEach(p=>S[p.id]={...p.s});
+  const tabs=[...P.map(p=>[p.id,p.tab]),['results','Results'],['quiz','Quiz']],cur=()=>Math.max(0,tabs.findIndex(t=>'#'+t[0]===location.hash)),val=(x,...a)=>typeof x=='function'?x(...a):x??'';
+  document.body.innerHTML=`<header class="band" style="padding-bottom:0"><div class="in"><div class="top"><h1>Session ${META.n}: ${META.t}</h1><span>${META.co} · Virtual Lab ${L.id}</span><a href="index.html" id="home">All sessions</a></div><nav id="nav" aria-label="Parts of this lab">${tabs.map(t=>`<a href="#${t[0]}">${t[1]}</a>`).join('')}</nav></div></header><main>${P.map((p,k)=>`<section id="s-${p.id}" hidden><div class="band"><div class="in">${k?'':`<p class="aim"><b>Goal of this session:</b> ${META.d}</p>`}<div class="part">${p.part}</div><h2>${p.h}</h2><p>${p.intro}</p></div></div>
+<div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
+${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+<section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
+<section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
+<div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
+  if(window.name==='labview')$('home').hidden=true;
+  function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
+    SW=$('v-'+p.id).clientWidth||800;PL=[];
+    p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
+  const stop=()=>{clearInterval(timer);timer=0};
+  function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
+  function res(){$('hide').textContent=hide?'Show the answers':'Hide the answers';$('res').innerHTML=L.tables.map((t,k)=>`<div class="res">${t.cap?`<h3>${t.cap}</h3>`:''}<div class="scroll"><table><thead><tr>${t.head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${val(t.rows).map((r,i)=>`<tr data-r="${k}-${i}" class="${hide&&!veil[k+'-'+i]?'veil':''}">${r.map((c,j)=>`<td data-l="${E(t.head[j])}"><span>${c}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}
+  function quiz(){$('quiz').innerHTML=L.quiz.map((q,k)=>{const d=k in A;return`<div class="q"><h3>${q[0]}</h3>${q[1].map((_,j)=>{const i=(j+k+1)%q[1].length;return[q[1][i],i]}).map(([t,i])=>`<button data-q="${k}" data-i="${i}" ${d?'disabled style="opacity:1"':''} class="${d&&i==q[2]?'yes':d&&i==A[k]?'no':''}">${t}</button>`).join('')}${d?`<p><b>${A[k]==q[2]?'Correct.':'Not quite.'}</b> ${q[3]}</p>`:''}</div>`}).join('');const n=Object.keys(A).length,g=L.quiz.filter((q,k)=>A[k]===q[2]).length;$('score').innerHTML=n==L.quiz.length?`${tag(`${g} of ${n} correct`,g==n?'hi':'')}<button id="redo">Try again</button>`:'';
+    if(n==L.quiz.length)try{localStorage.setItem('cnnp-'+L.id,g+'/'+n)}catch{}}
+  function show(){stop();const k=cur();tabs.forEach((t,i)=>{$('s-'+t[0]).hidden=i!=k;const a=$('nav').children[i];i==k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});const a=$('nav').children[k];$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-60;$('prev').style.visibility=k?'visible':'hidden';$('next').textContent=k==tabs.length-1?'Start again':'Next: '+tabs[k+1][1];draw()}
+  addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+  const go=i=>{location.hash=tabs[(i+tabs.length)%tabs.length][0]};
+  document.addEventListener('input',e=>{const p=P[cur()],i=e.target.dataset.c;if(!p||i==null)return;const c=p.c[i];stop();S[p.id][c.k]=c.y=='v'?c.v[+e.target.value]:c.y=='r'?+e.target.value:e.target.value;p.fix?.(S[p.id],c.k);draw()});
+  document.addEventListener('click',e=>{const b=e.target.closest('button'),r=e.target.closest('tr.veil');if(r){veil[r.dataset.r]=1;return res()}if(!b)return;const p=P[cur()],d=b.dataset;
+    if(b.id=='next')return go(cur()+1);if(b.id=='prev')return go(cur()-1);if(b.id=='hide'){hide=!hide;veil={};return res()}if(b.id=='redo'){for(const k in A)delete A[k];return quiz()}
+    if(d.q!=null){A[d.q]=+d.i;quiz();return document.querySelector(`[data-q="${d.q}"]`)?.closest('.q').scrollIntoView({block:'nearest'})}
+    if(!p)return;const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
+    if(d.c!=null){const c=p.c[d.c];stop();s[c.k]=c.y=='t'?d.j=='1':c.o[d.j][0];p.fix?.(s,c.k);return draw()}
+    if(d.pl){if(d.pl=='play')return play(p);stop();s[p.play.k]=d.pl=='0'?0:Math.max(0,Math.min(p.play.max(s),s[p.play.k]+ +d.pl));return draw()}
+    if(d.a){stop();p.act[d.a](s,d.v);draw();const f=[...document.querySelectorAll(`#v-${p.id} [data-a="${d.a}"]`)].find(x=>x.dataset.v===d.v);return f?.focus({preventScroll:true})}
+    if(d.st!=null){stop();const q=p.steps[d.st];Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,structuredClone(p.s));typeof q.set=='function'?q.set(s):Object.assign(s,q.set);if(q.go)play(p);else draw();$('s-'+p.id).querySelector('.stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+  document.addEventListener('pointermove',e=>{const g=e.target.closest?.('svg[data-p]');if(!g){$('tip').hidden=true;return}const q=PL[g.dataset.p];if(!q)return;const b=g.getBoundingClientRect(),X=(e.clientX-b.left)*q.W/b.width,t=(X-q.L)/q.pw;if(t<0||t>1){$('tip').hidden=true;return}const x=q.inv(t),at=s=>s.p?s.p.reduce((m,a)=>Math.abs(q.px(a[0])-X)<Math.abs(q.px(m[0])-X)?a:m)[1]:s.f(x);
+    g.querySelector('.cur').setAttribute('d',`M${X} ${q.Tp}V${q.Tp+q.ph}`);const T=$('tip');T.innerHTML=`${E(q.o.xl||'x')}: ${E(q.FX(+x.toPrecision(3)))}<br>`+q.o.s.map(s=>`${E(s.n)}: <b>${E(q.FY(+(+at(s)).toPrecision(4)))}</b>`).join('<br>');T.hidden=false;T.style.left=Math.max(4,Math.min(innerWidth-T.offsetWidth-8,e.clientX+14))+'px';T.style.top=Math.max(4,e.clientY-T.offsetHeight-12)+'px'});
+  let w0=0;const ro=new ResizeObserver(()=>{if(Math.abs(innerWidth-w0)>4){w0=innerWidth;if(P[cur()])draw()}});ro.observe(document.body);
+  const start=d=>{if(d?.S)for(const k in d.S)if(S[k])Object.assign(S[k],d.S[k]);show()},H=window.claude?.hot;H?.snapshot?.(()=>({S}));start(H?.data);H?.ready?.(d=>{if(d?.S)start(d)});
+  window.__lab={L,S,P};
+}
+
+/* ===== Lab 6A ===== */
+{
+const M32=2**32,SC={normal:['Normal',[['CLOSED','LISTEN',0,'The server waits for clients.'],['SYN_SENT','LISTEN','>SYN','The client asks for a connection.'],['SYN_SENT','SYN_RCVD','<SYN-ACK','The server agrees.'],['ESTABLISHED','ESTABLISHED','>ACK','The handshake is complete.'],['ESTABLISHED','ESTABLISHED','>request','The client sends its request.'],['ESTABLISHED','ESTABLISHED','<answer','The server answers.'],['FIN_WAIT_1','ESTABLISHED','>FIN','The client has nothing more to send.'],['FIN_WAIT_2','CLOSE_WAIT','<ACK','The server knows this, but it may still send.'],['FIN_WAIT_2','LAST_ACK','<FIN','The server is finished too.'],['TIME_WAIT','CLOSED','>ACK','The client closed first, so it waits 240 s in TIME_WAIT.']]],
+half:['Half-close',[['ESTABLISHED','ESTABLISHED',0,'The connection is open.'],['ESTABLISHED','ESTABLISHED','>request','The client sends its complete request.'],['FIN_WAIT_1','ESTABLISHED','>FIN','“I have finished sending. I still listen.”'],['FIN_WAIT_2','CLOSE_WAIT','<ACK','On the server, recv() now returns 0.'],['FIN_WAIT_2','CLOSE_WAIT','<data 1','The server may still send, and it does.'],['FIN_WAIT_2','CLOSE_WAIT','<data 2','And again. This is allowed.'],['FIN_WAIT_2','LAST_ACK','<FIN','Now the server is finished.'],['TIME_WAIT','CLOSED','>ACK','The client closed first, so it waits.']]],
+sim:['Both close together',[['ESTABLISHED','ESTABLISHED',0,'The connection is open.'],['FIN_WAIT_1','FIN_WAIT_1','xFIN and FIN cross','Both send FIN at the same moment.'],['CLOSING','CLOSING','xACK and ACK cross','Each side got a FIN before its own ACK. The state CLOSING exists only for this case.'],['TIME_WAIT','TIME_WAIT',0,'Both sides closed first, so both wait.']]],
+ref:['Refused port',[['CLOSED','CLOSED',0,'No program listens on this port.'],['SYN_SENT','CLOSED','>SYN','The client asks for a connection.'],['CLOSED','CLOSED','<RST','“Nobody is here.” The answer comes at once.']]],
+fil:['Filtered port',[['CLOSED','LISTEN',0,'A firewall drops packets to this port.'],['SYN_SENT','LISTEN','!SYN','The firewall drops the SYN and says nothing.'],['SYN_SENT','LISTEN','!SYN again (1 s later)','Still silence.'],['SYN_SENT','LISTEN','!SYN again (3 s later)','The client gives up after about two minutes: timeout.']]]};
+const msgs=k=>SC[k][1].filter(x=>x[2]).flatMap(x=>{const t=x[2].slice(1),d=x[2][0];return d=='x'?[{a:0,b:1,t:t.split(' ')[0]},{a:1,b:0,t:t.split(' ')[0]}]:[{a:d=='<'?1:0,b:d=='<'?0:1,t,x:d=='!'}]}),shown=(k,i)=>SC[k][1].slice(0,i+1).reduce((n,x)=>n+(!x[2]?0:x[2][0]=='x'?2:1),0);
+const unw=(x,c)=>{const q=x%M32;let r=Math.floor(c/M32)*M32+q;for(const y of[r-M32,r+M32])if(y>=0&&Math.abs(y-c)<Math.abs(r-c))r=y;return r},wrap=r=>M32*8/(r*1e6);
+const ORD={order:['In order',n=>range(0,n-1)],rev:['Reverse',n=>range(0,n-1).reverse()],mix:['Odd ones first',n=>[...range(1,n-1,2),...range(0,n-1,2)]]};
+const rea=(o,cap,k)=>{const a=ORD[o][1](24),h=Array(24).fill(0);let f=0,d=0,mx=0;for(let i=0;i<Math.min(k,24);i++){const x=a[i];if(x*1e3>=f*1e3+cap){d++;h[x]=2}else{h[x]=1;while(f<24&&h[f]==1)f++}mx=Math.max(mx,h.filter((v,j)=>v==1&&j>=f).length)}return{a,h,f,d,buf:h.filter((v,j)=>v==1&&j>=f).length,mx}};
+LAB({id:'6A',title:'The TCP receiver',sub:'The receiver, and the two days it usually costs',
+parts:[
+{id:'states',tab:'TCP states',part:'Part 1, steps 1 to 4',h:'How does a connection begin and end?',
+ intro:'Each side of a TCP connection is always in one <b>state</b>. Messages move it to the next one. <b>SYN</b> opens a connection, <b>FIN</b> closes one direction, and <b>RST</b> refuses.',
+ s:{k:'normal',i:9},c:[O('k','What happens?',Object.entries(SC).map(([k,v])=>[k,v[0]]),1)],fix:s=>{s.i=SC[s.k][1].length-1},play:{k:'i',max:s=>SC[s.k][1].length-1,name:'Play'},
+ view:s=>{const x=SC[s.k][1][s.i];return cols(pc('Client',tag(x[0],/WAIT|CLOSING/.test(x[0])?'hi':'')),pc('Server',tag(x[1],/WAIT|CLOSING/.test(x[1])?'hi':'')))+lad(['Client','Server'],msgs(s.k),shown(s.k,s.i))},
+ nums:[],say:s=>`<b>${SC[s.k][1][s.i][3]}</b> `+({normal:'TIME_WAIT is held by the side that closes <b>first</b>. It waits so that old, late packets cannot disturb a new connection.',half:'recv() = 0 means only “the other side has finished sending”. If the server closed now, its own answer would be lost.',sim:'CLOSING does not appear in a normal close. Here both sides end in TIME_WAIT.',ref:'A refused port answers at once with RST.',fil:'A filtered port gives no answer at all, so the client must wait.'})[s.k],
+ tip:'Fast “connection refused” means that nothing is listening. A long wait and a timeout mean that a firewall drops your packets.',
+ steps:[
+ {n:'1',t:'Normal open and close',d:'Step through. Who has TIME_WAIT at the end?',set:{i:0},go:1,o:'The <b>client</b>, because it sent the first FIN.',w:'The last ACK could be lost. The side that sent it must stay a while, in case it has to send it again.',cmd:'ss -tan state time-wait'},
+ {n:'2',t:'Half-close',d:'Watch what the server does after the FIN of the client.',set:{k:'half',i:5},o:'It sends <b>two more</b> data segments.',w:'FIN closes one direction only. recv() returning 0 does not mean “close now”.',cmd:"printf 'GET / HTTP/1.0\\r\\n\\r\\n' | nc -N srv01 80      # -N sends FIN after the request"},
+ {n:'3',t:'Both close at the same time',d:'Which states are new?',set:{k:'sim',i:3},o:'<b>CLOSING</b> is new, and <b>both</b> sides end in TIME_WAIT.',w:'Each side receives a FIN while it is still waiting for the ACK of its own.'},
+ {n:'4',t:'Refused or filtered?',d:'Compare the two buttons.',set:{k:'ref',i:2},o:'Refused: an answer at once (RST). Filtered: <b>silence</b>, then a timeout.',w:'A computer without a listening program says so. A firewall usually says nothing.',cmd:'nc -vz srv01 81        # refused at once\nnc -vz -w 5 srv01 82   # filtered: timeout'}]},
+{id:'wrap',tab:'Numbers that wrap',part:'Part 2, steps 1 to 4',h:'What happens after 4,294,967,295?',
+ intro:'TCP numbers every byte, but the number has only 32 bits. After 4,294,967,295 it starts again at 0, like the kilometre counter of an old car. To find the true position, the receiver uses a <b>checkpoint</b>: a position that it already knows. It takes the possible position <b>nearest</b> to the checkpoint.',
+ s:{x:4.3e9,c:4.3e9,r:1000},c:[V('c','Checkpoint',[0,1e9,2e9,2.15e9,2.16e9,2.5e9,3e9,4e9,4.3e9,6e9,6.44e9,6.45e9,8e9]),V('r','Link speed',[10,100,143.2,1000,10000,100000],v=>v>=1000?v/1000+' Gbit/s':v+' Mbit/s')],
+ view:s=>{const q=s.x%M32,u=unw(s.x,s.c),C=[q,q+M32,q+2*M32],W=8.8e9;return pc('The number on the wire',`<p>True position <b>${N(s.x)}</b>. TCP can write only the rest after dividing by 2<sup>32</sup>: <b>${N(q)}</b>.</p>`)+paper(`<div style="position:relative;height:104px;margin:0 8px;min-width:300px"><div style="position:absolute;top:50px;left:0;right:0;height:4px;background:#ccd3ec"></div><div style="position:absolute;top:44px;height:16px;left:${Math.max(0,(s.c-M32/2)/W*100)}%;width:${(Math.min(W,s.c+M32/2)-Math.max(0,s.c-M32/2))/W*100}%;background:#ffd23f80"></div>${C.filter(v=>v<W).map(v=>`<div style="position:absolute;top:38px;left:calc(${v/W*100}% - ${v<1e9?0:14}px);width:28px;height:28px;border-radius:14px;background:${v==u?(u==s.x?'#0c8f6a':'#c93a17'):'#8a93b5'}"></div><div style="position:absolute;top:70px;left:${v/W*100}%;${v<1e9?'':'transform:translateX(-50%);'}font-size:14px;white-space:nowrap">${(v/1e9).toFixed(2)} billion</div>`).join('')}<div style="position:absolute;top:22px;left:${s.c/W*100}%;height:50px;border-left:3px solid #111a44"></div><div style="position:absolute;top:0;left:${s.c/W*100}%;${s.c<1e9?'':s.c>7e9?'transform:translateX(-100%);':'transform:translateX(-50%);'}font-size:14px;font-weight:600;white-space:nowrap">checkpoint</div></div>`,'Circles: positions that have the same number on the wire. Yellow: nearest to the checkpoint.')+pc('How fast does the number wrap?',bars([10,100,1000,10000,100000].map(r=>[r>=1000?r/1000+' Gbit/s':r+' Mbit/s',wrap(r),wrap(r)>=10?N(wrap(r),1)+' s':wrap(r).toFixed(2)+' s',r==s.r?'hi':'']),{log:1,min:.1}))},
+ nums:s=>{const u=unw(s.x,s.c);return[[N(u),'position that the receiver finds',u==s.x?'ok':'bad'],[N(u-s.x),'error in bytes',u==s.x?'ok':'bad'],[N(wrap(s.r),wrap(s.r)<100?2:0)+' s','until the number wraps',wrap(s.r)<239?'bad':'']]},
+ say:s=>{const u=unw(s.x,s.c);return(u==s.x?'The checkpoint is near the true position, so the receiver finds it exactly.':'The receiver chose the wrong circle. The result looks normal and <b>there is no error message</b>. It is wrong by exactly 2<sup>32</sup>.')+(wrap(s.r)<239?' At this speed the number wraps in less than 240 s. An old packet could still be on its way with the same number, so TCP also needs timestamps (PAWS).':'')},
+ tip:'Use the first byte that is still missing as checkpoint. It is always close enough. A wrong checkpoint gives a wrong position and no warning.',
+ steps:[
+ {n:'1',t:'Correct checkpoint',d:'True position and checkpoint are both 4,300,000,000.',set:{},o:'The result is exact.',w:'The nearest circle is the true one.'},
+ {n:'2',t:'Checkpoint 0',d:'Change only the checkpoint.',set:{c:0},o:'The result is <b>5,032,704</b>. The error is −4,294,967,296, and nothing complains.',w:'5,032,704 is nearer to 0 than 4,300,000,000. The rule did its job with a bad start value.'},
+ {n:'3',t:'How wrong may the checkpoint be?',d:'Move it until the result breaks. Try 2.15 and 2.16 billion.',set:{c:2.15e9},o:'The limit is <b>2<sup>31</sup></b> = 2,147,483,648 bytes on each side.',w:'The circles are 2<sup>32</sup> apart. Beyond half of this distance, the other circle is nearer.'},
+ {n:'4',t:'How fast does it wrap?',d:'Change the link speed. Where is the wrap time 240 s?',set:{r:143.2},o:mini(['Speed','Wrap time'],[['10 Mbit/s','3,436 s'],['100 Mbit/s','343.6 s'],['1 Gbit/s','34.36 s'],['10 Gbit/s','3.44 s'],['100 Gbit/s','0.34 s']])+'240 s is reached at <b>143.2 Mbit/s</b>.',w:'A packet can live up to 240 s (2 × MSL). If the numbers wrap sooner, two different bytes can have the same number at the same time.'}]},
+{id:'buffer',tab:'Reassembly',part:'Part 3, steps 1 to 5',h:'Put the pieces in order, with limited memory',
+ intro:'Segments can arrive in the wrong order. The receiver keeps early ones in a buffer until the gap is filled. This work is <b>reassembly</b>. The buffer has a limit, called the <b>capacity</b>. 24 segments of 1,000 bytes arrive here.',
+ s:{o:'rev',cap:8000,k:24},c:[O('o','Order of arrival',Object.entries(ORD).map(([k,v])=>[k,v[0]])),O('cap','Capacity',[[8000,'8,000 bytes'],[24000,'24,000 bytes']])],fix:s=>{s.k=24},play:{k:'k',max:()=>24,name:'Play the arrivals',ms:300},
+ view:s=>{const r=rea(s.o,s.cap,s.k);return pc('The 24 segments',`<div class="grid" style="grid-template-columns:repeat(12,1fr)">${r.h.map((v,i)=>`<i class="${i<r.f?'a':v==1?'h':v==2?'x':''}" style="${i>=r.f&&i<r.f+s.cap/1e3?'outline:2px solid #fff':''}">${i}</i>`).join('')}</div><p style="margin-top:10px">White: in order and delivered. Yellow: kept, waiting for a gap. Red: thrown away. Outline: the receiver has room for these.</p>`)+(s.k&&s.k<=24?`<p>Arrival ${s.k}: segment ${r.a[s.k-1]}.</p>`:'')},
+ nums:s=>{const r=rea(s.o,s.cap,s.k);return[[N(r.f*1e3),'bytes delivered','ok'],[N(r.buf*1e3),'bytes in the buffer'],[N(r.d*1e3),'bytes thrown away',r.d?'bad':''],[N(s.cap-r.buf*1e3),'window: room to announce']]},
+ say:s=>{const r=rea(s.o,s.cap,s.k);return r.d?`Segment 0 is still missing when the high numbers arrive. They lie beyond the capacity, so the receiver throws them away. This is <b>correct</b>. The sender gets no ACK for them and sends them again later.`:r.buf?'Some segments are waiting for a gap before them. Nothing is delivered until the gap is filled.':'Every byte is in its place and has been delivered.'},
+ tip:'Window = capacity − bytes in the buffer. The receiver tells the sender this number. It is the same idea as backpressure in Lab 5B, now built into TCP.',
+ steps:[
+ {n:'1',t:'In order',d:'Play all 24 arrivals.',set:{o:'order'},o:'24,000 delivered, 0 in the buffer, 0 thrown away.',w:'Each segment is exactly the next one, so it never waits.'},
+ {n:'2',t:'Reverse order',d:'Segment 23 comes first and segment 0 last.',set:{o:'rev'},o:'Only <b>8,000</b> delivered. <b>16,000</b> thrown away.',w:'Segments 23 to 8 are outside the capacity while segment 0 is missing. Keeping them would let a sender fill all your memory.'},
+ {n:'3',t:'Odd ones first',d:'Watch the largest value of “bytes in the buffer”.',set:{o:'mix'},o:()=>{const r=rea('mix',8000,24);return`At most <b>${N(r.mx*1e3)}</b> bytes, never more than the capacity.`},w:'Between two odd segments there is always a gap. Only the odd segments inside the outline are kept.'},
+ {n:'4',t:'Larger capacity',d:'Use 24,000 bytes and reverse order again.',set:{o:'rev',cap:24000},o:'All <b>24,000</b> delivered, nothing thrown away.',w:'Now everything fits. The price is up to 23,000 bytes of memory for this one connection.'},
+ {n:'5',t:'Watch the window',d:'Stop in the middle and read the window.',set:{o:'rev',cap:24000,k:20},o:'After 20 arrivals: 20,000 in the buffer, window <b>4,000</b>.',w:'The window tells the sender how much more the receiver can take.'}]}],
+tables:[{head:['Experiment','Delivered','In the buffer','Thrown away','Window'],rows:()=>[['In order, capacity 8,000','order',8e3],['Reverse, capacity 8,000','rev',8e3],['Reverse, capacity 24,000','rev',24e3]].map(([n,o,c])=>{const r=rea(o,c,24);return[n,N(r.f*1e3),N(r.buf*1e3),N(r.d*1e3),N(c-r.buf*1e3)]}).concat([(()=>{const r=rea('mix',8e3,24);return['Odd ones first, capacity 8,000',N(r.f*1e3),`${N(r.buf*1e3)} at the end, ${N(r.mx*1e3)} at most`,N(r.d*1e3),N(8e3-r.buf*1e3)]})()])}],
+quiz:[['Which side ends in TIME_WAIT?',['Always the server','The side that closes first','Nobody'],1,'If both close together, both have it.'],
+['recv() returns 0. What does it mean?',['The other side has finished sending','The connection is broken','Close at once'],0,'You may still send your answer.'],
+['The checkpoint is 3 billion bytes away from the true position. What happens?',['An error message','A wrong position without any warning','Nothing'],1,'More than 2^31 away, so the wrong candidate is nearer.'],
+['Why does the receiver throw away segments that are too far ahead?',['They are damaged','To keep its memory limited','To save electricity'],1,'The sender will send them again when there is room.']]});
+}
+</script></body></html>

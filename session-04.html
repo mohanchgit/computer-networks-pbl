@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Session 4: Percentiles, bandwidth-delay product (BDP), and buffer analysis</title>
+<meta name="claude:search" content="Interactive simulator for a computer networks lab: Percentiles, bandwidth-delay product (BDP), and buffer analysis. Learners move sliders, press Show this step for each lab step, read what happened and why, then check a filled results table and a short quiz. White charts and diagrams sit on a cobalt blue stage. Also known as a virtual networking lab.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rubik:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1030);--ink:light-dark(#111a44,#eef1ff);--soft:light-dark(#4a5377,#b4bde6);--line:light-dark(#cfd6f3,#2d3878);--stage:light-dark(#2340d9,#1c33b4);--deep:light-dark(#182ea8,#12227f);--tink:#111a44;--mark:#ffd23f;--bad:#ff5a36;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:24px max(5vw,16px)}.in{max-width:1160px;margin:auto}
+h1{font-size:22px;font-weight:600;margin:0}h2{font-size:clamp(28px,4.6vw,44px);line-height:1.08;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h3{font-size:19px;font-weight:600;margin:0 0 6px}p{margin:0 0 10px;max-width:68ch}
+.top{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:12px}.top span{color:var(--soft)}.top a{color:var(--ink);margin-left:auto;padding:8px 0}.top a+a{margin-left:0}
+nav{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}
+nav a{flex:none;padding:10px 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500;border:1px solid var(--line)}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{background:var(--stage);color:#fff}.stage a{color:#fff}
+button,select,input{font:inherit}button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #ffffff80;background:transparent;color:#fff;cursor:pointer;font-weight:500;font-size:16px}
+button:hover{background:#ffffff1f}button[aria-pressed=true]{background:#fff;color:var(--tink);border-color:#fff}
+button.go{background:var(--mark);color:var(--tink);border-color:var(--mark);font-weight:600;padding-inline:22px}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}.plain :focus-visible,nav :focus-visible,.top :focus-visible{outline-color:#2340d9}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px 26px;margin-bottom:18px;align-items:start}
+.ctl>div>b{display:block;font-weight:500;font-size:15px;margin-bottom:6px}.ctl b i{font-style:normal;font-weight:600;font-size:19px;margin-left:4px}
+.ctl .w{grid-column:1/-1}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--mark);height:36px;margin:0;display:block}
+input[type=text]{width:100%;min-height:44px;border:0;border-radius:6px;padding:8px 12px;font:700 16px var(--mono);background:#fff;color:var(--tink)}
+.play{margin-bottom:16px}
+.nums{display:flex;flex-wrap:wrap;gap:12px 34px;margin:16px 0 0}.nums div{font-size:15px;max-width:230px}.nums b{display:block;font-size:clamp(25px,3.4vw,36px);font-weight:600;line-height:1.12;overflow-wrap:anywhere}
+.nums .bad b{color:#1d0700;background:var(--bad);border-radius:5px;padding:0 8px;margin-left:-8px;width:fit-content}.nums .ok b{color:var(--mark)}
+.paper{background:#fff;color:var(--tink);border-radius:6px;padding:14px;margin:0 0 14px;overflow-x:auto}.paper svg{display:block;width:100%}.paper h4,.pc h4{margin:0 0 8px;font-size:16px;font-weight:600}
+.pc{background:var(--deep);border-radius:10px;padding:14px 16px;margin-bottom:14px}.pc p:last-child{margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}.cols>*{margin-bottom:0}.cols{margin-bottom:14px}
+.key2{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-bottom:6px}.key2 i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:fixed;pointer-events:none;background:var(--tink);color:#fff;font-size:14px;padding:6px 10px;border-radius:6px;z-index:9;line-height:1.4}
+.strip{display:flex;gap:2px;min-width:300px}.strip>div{overflow:hidden;color:#fff;font-size:14px;text-align:center;padding:10px 2px;min-width:4px;white-space:nowrap;border-radius:3px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:10px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.bars{display:grid;grid-template-columns:minmax(84px,auto) 1fr;gap:7px 12px;align-items:center;font-size:15px}.bars>div{display:flex;align-items:center;gap:8px;white-space:nowrap}.bars s{display:block;height:24px;background:#ffffff80;min-width:2px;flex:none;border-radius:0 4px 4px 0}
+.bars .hi s{background:var(--mark)}.bars .hi{font-weight:600}.bars .bad s{background:var(--bad)}.paper .bars s{background:#2340d9}.paper .bars .hi s{background:#e4572e}.bars>span{max-width:190px;line-height:1.25}
+.bits{display:flex;flex-wrap:wrap;gap:3px 0;font:700 15px/1 var(--mono)}.bits i{font-style:normal;width:17px;height:28px;display:grid;place-items:center;border-right:1px solid #dfe4f8;background:#fff;color:var(--tink)}
+.bits .h{background:var(--mark)}.bits .x{background:var(--bad)}.bits .d{opacity:.3}.bits .g{margin-right:7px}
+.tag{display:inline-block;font-weight:600;font-size:clamp(19px,2.4vw,25px);line-height:1.2;padding:7px 13px;border-radius:6px;background:#fff;color:var(--tink);margin:0 8px 8px 0}.tag.bad{background:var(--bad);color:#1d0700}.tag.hi{background:var(--mark)}
+.term{background:#0b1030;color:#dfe6ff;border-radius:8px;padding:12px 14px;font:500 14px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}.term b{color:var(--mark)}
+.grid{display:grid;gap:3px}.grid i{font-style:normal;min-height:34px;display:grid;place-items:center;background:#ffffff26;border-radius:3px;font-size:13px}.grid .a{background:#fff;color:var(--tink)}.grid .h{background:var(--mark);color:var(--tink)}.grid .x{background:var(--bad);color:#1d0700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,3vw,40px);align-items:start}.key{border-top:3px solid var(--ink);padding-top:12px}
+.part{font-size:16px;color:var(--soft);margin:0 0 6px}
+.steps h2{font-size:clamp(25px,3.4vw,32px)}
+.st{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1.15fr);gap:8px 22px;padding:22px 0;border-top:1px solid var(--line)}
+.st>b{font-size:26px;line-height:1.1;white-space:nowrap;font-weight:600}.st h3{margin-bottom:8px}.st dl{margin:0}.st dt{font-weight:600;font-size:15px}.st dd{margin:0 0 10px;max-width:62ch}
+details{grid-column:2/-1}summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+pre{overflow-x:auto;margin:0 0 8px;background:var(--stage);color:#fff;padding:14px;border-radius:8px;font:500 14px/1.6 var(--mono)}
+.plain button{color:var(--ink);border-color:var(--soft)}.plain button:hover{background:var(--line)}.plain button.go{color:var(--tink);border-color:var(--mark)}.plain button.go:hover{background:var(--mark)}
+.nx{display:flex;justify-content:space-between;gap:10px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px}th{text-align:left;font-weight:600;padding:8px 14px 8px 0;border-bottom:2px solid currentColor;vertical-align:bottom}td{vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+.mini{width:auto;font-size:15px;margin:4px 0}.mini td,.mini th{padding:4px 16px 4px 0}
+.paper tr.h td{background:var(--mark)}.paper td:first-child,.paper th:first-child{padding-left:6px}tr.f td{opacity:.35}
+.res{margin-bottom:34px}.res td:nth-child(2){font-weight:600}.veil td:not(:first-child)>*{visibility:hidden}.veil{cursor:pointer}.veil td:nth-child(2)::before{content:"Tap to show";font-weight:400;text-decoration:underline}.veil td:nth-child(2)>*{display:none}
+.q{margin-bottom:26px}.q button{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400}.q button.yes{background:#fff;color:var(--tink)}.q button.no{background:var(--bad);color:#1d0700;border-color:var(--bad)}.q p{margin-top:8px}
+code{font:500 .92em var(--mono);overflow-wrap:anywhere}
+@media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+</style></head><body>
+<script>
+const META={"n":4,"id":"2B","co":"CO1","t":"Percentiles, bandwidth-delay product (BDP), and buffer analysis","d":"Establish network performance baselines, introduce network impairments, and analyze latency percentiles to identify misleading performance measurements."};
+/* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
+   A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
+const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
+const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* ---- controls ---- */
+const R=(k,l,min,max,step,f)=>({y:'r',k,l,min,max,step,f}),         // slider
+ V=(k,l,v,f)=>({y:'v',k,l,v,f}),                                    // slider over a list of values
+ O=(k,l,o,w)=>({y:'o',k,l,o,w}),                                    // choose one
+ T=(k,l)=>({y:'t',k,l}),                                            // on / off
+ X=(k,l)=>({y:'x',k,l});                                            // text
+/* ---- drawing helpers, all return HTML ---- */
+const paper=(h,t)=>`<div class="paper">${t?`<h4>${t}</h4>`:''}${h}</div>`,pc=(t,h)=>`<div class="pc">${t?`<h3>${t}</h3>`:''}${h}</div>`,
+ cols=(...a)=>`<div class="cols">${a.join('')}</div>`,tag=(t,c)=>`<span class="tag ${c||''}">${t}</span>`,term=t=>`<div class="term">${t}</div>`,
+ mini=(h,r)=>`<div class="scroll"><table class="mini"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`,
+ tbl=(h,r,c)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map((a,i)=>`<tr class="${c?c(i):''}">${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`,
+ strip=p=>{const t=p.reduce((a,x)=>a+x[1],0);return`<div class="strip">${p.map(x=>`<div style="flex:${x[1]} 1 0;background:${COL[x[2]]||x[2]}">${x[1]/t>.09?E(x[0]):'&nbsp;'}</div>`).join('')}</div><div class="leg">${p.map(x=>`<span><i style="background:${COL[x[2]]||x[2]}"></i>${E(x[0])}: ${N(x[1],x[1]%1?1:0)}${x[3]||' B'}</span>`).join('')}</div>`},
+ bars=(r,o={})=>{const m=o.max||Math.max(...r.map(x=>x[1]),1e-12),w=v=>o.log?Math.max(0,Math.log10(Math.max(v,o.min||1)/(o.min||1))/Math.log10(m/(o.min||1))):v/m;return`<div class="bars">${r.map(x=>`<span>${x[0]}</span><div class="${x[3]||''}"><s style="width:calc((100% - ${o.pad||110}px)*${Math.min(1,w(x[1])).toFixed(4)})"></s>${x[2]}</div>`).join('')}</div>`},
+ bits=(s,f=()=>'',g=0)=>`<div class="bits">${[...s].map((c,i)=>`<i class="${f(i,c)} ${g&&(i+1)%g==0?'g':''}">${E(c)}</i>`).join('')}</div>`;
+let PL=[],SW=800;
+function plot(o){ // o: x:[a,b,log] y:[a,b,log] s:[{n,c,f|p,dash}] m:[{x,y,l}] vl hl xl yl fx fy
+  const W=Math.max(300,Math.min(1130,SW)-30),H=o.h||Math.max(230,Math.min(340,W*.42)),L=62,B=44,Tp=14,Rt=16,pw=W-L-Rt,ph=H-B-Tp,lg=Math.log10;
+  const ax=(a,l)=>v=>a[2]?(lg(Math.max(v,a[0]/1e3))-lg(a[0]))/(lg(a[1])-lg(a[0])):(v-a[0])/(a[1]-a[0]),fx=ax(o.x),fy=ax(o.y),cl=v=>Math.max(0,Math.min(1,v)),px=v=>L+pw*cl(fx(v)),py=v=>Tp+ph*(1-cl(fy(v)));
+  const inv=t=>o.x[2]?10**(lg(o.x[0])+t*(lg(o.x[1])-lg(o.x[0]))):o.x[0]+t*(o.x[1]-o.x[0]);
+  const tk=a=>{if(a[2]){const r=[];for(let e=Math.ceil(lg(a[0])-1e-9);e<=lg(a[1])+1e-9;e++)r.push(10**e);return r.length>8?r.filter((_,i)=>i%2==0):r}const s=(a[1]-a[0])/5,p=10**Math.floor(lg(s)),q=[1,2,2.5,5,10].find(k=>k*p>=s)*p,r=[];for(let v=Math.ceil(a[0]/q)*q;v<=a[1]+q*1e-6;v+=q)r.push(+v.toPrecision(10));return r};
+  const sh=v=>{const a=Math.abs(v);return a>=1e9?+(v/1e9).toPrecision(3)+'G':a>=1e6?+(v/1e6).toPrecision(3)+'M':a>=1e4?+(v/1e3).toPrecision(3)+'k':a&&a<1e-3?v.toExponential(0):String(+v.toPrecision(4))},FX=o.fx||sh,FY=o.fy||sh;
+  const id=PL.push({o,L,pw,inv,px,FX,FY,W,Tp,ph})-1;
+  const path=s=>{let p=s.p;if(!p){p=[];for(let i=0;i<=220;i++){const x=inv(i/220);p.push([x,s.f(x)])}}return p.filter(a=>isFinite(a[1])).map((a,i)=>(i?'L':'M')+px(a[0]).toFixed(1)+' '+py(a[1]).toFixed(1)).join('')};
+  const HL='stroke="#fff" stroke-width="4" paint-order="stroke"',tx=(x,y,t,a='middle',e='')=>`<text x="${x}" y="${y}" text-anchor="${a}" ${e}>${E(t)}</text>`;
+  return paper(`${o.s.length>1?`<div class="key2">${o.s.map(s=>`<span><i style="background:${s.c||COL.a}"></i>${E(s.n)}</span>`).join('')}</div>`:''}<svg data-p="${id}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-size="13" fill="#4a5377" role="img" aria-label="${E((o.t||'Chart')+': '+(o.yl||'')+' against '+(o.xl||''))}">
+${tk(o.y).map(v=>`<path d="M${L} ${py(v)}H${W-Rt}" stroke="#e3e7f7"/>${tx(L-8,py(v)+4,FY(v),'end')}`).join('')}${tk(o.x).map(v=>tx(px(v),H-B+18,FX(v))).join('')}
+<path d="M${L} ${Tp+ph}H${W-Rt}" stroke="#8a93b5"/>${tx(Math.min(L+pw/2,W-6-Math.min(W-12,(o.xl||'').length*6.6)/2),H-6,o.xl||'','middle',(o.xl||'').length*6.6>W-12?`font-size="${((W-12)/(o.xl.length*.51)).toFixed(1)}"`:'')}
+${o.s.map(s=>`<path d="${path(s)}" fill="none" stroke="${s.c||COL.a}" stroke-width="2.2" stroke-linejoin="round" ${s.dash?'stroke-dasharray="7 5"':''}/>`).join('')}
+${(o.hl||[]).map(h=>`<path d="M${L} ${py(h.y)}H${W-Rt}" stroke="#8a93b5" stroke-dasharray="5 4"/>${tx(h.left?L+6:W-Rt-4,py(h.y)-6,h.l,h.left?'start':'end',HL)}`).join('')}
+${(o.vl||[]).map(h=>`<path d="M${px(h.x)} ${Tp}V${Tp+ph}" stroke="#8a93b5" stroke-dasharray="5 4"/>${tx(px(h.x)+(fx(h.x)>.55?-6:6),Tp+(h.dy||14),h.l,fx(h.x)>.55?'end':'start',HL)}`).join('')}
+${(o.m||[]).map(m=>{const X=px(m.x),Y=py(m.y),r=fx(m.x)>.6;return`<circle cx="${X}" cy="${Y}" r="7" fill="#ffd23f" stroke="#111a44" stroke-width="2"/>${m.l?tx(X+(r?-12:12),Math.max(Tp+14,Y-10),m.l,r?'end':'start','font-weight="600" font-size="14" fill="#111a44" stroke="#fff" stroke-width="4" paint-order="stroke"'):''}`}).join('')}
+<path class="cur" stroke="#111a44" stroke-width="1"/></svg>`,o.yl)}
+function lad(names,ms,upto=99){ // ms: {a,b,t,c,x}  a,b = column numbers, x = lost before arriving, t2 = small note
+  const W=Math.max(320,Math.min(900,SW)-30),n=names.length,x=i=>n==1?W/2:60+(W-120)*i/(n-1),rh=38,H=40+ms.length*rh+8;
+  return paper(`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-size="14" fill="#111a44" style="max-width:${W}px;margin:auto">${names.map((m,i)=>`<text x="${x(i)}" y="16" text-anchor="middle" font-weight="600">${E(m)}</text><path d="M${x(i)} 26V${H}" stroke="#8a93b5" stroke-width="2"/>`).join('')}
+${ms.map((m,i)=>{if(i>=upto)return'';const y=44+i*rh+14,c=m.x?'#c93a17':m.c||'#2340d9',a=x(m.a),b=m.x?(a+x(m.b))/2:x(m.b),d=b>a?-1:1;if(m.a===m.b)return`<text x="${W/2}" y="${y}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" fill="#4a5377">${E(m.t)}</text>`;return`<path d="M${a} ${y}H${b}" stroke="${c}" stroke-width="${i==upto-1?4:2.2}"/><path d="M${b} ${y}l${d*10} -6v12z" fill="${c}"/>${m.x?`<text x="${b-d*12}" y="${y+7}" text-anchor="middle" font-size="22" font-weight="600" fill="${c}">×</text>`:''}<text x="${(a+x(m.b))/2}" y="${y-7}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke">${E(m.t)}</text>`}).join('')}</svg>`)}
+function net(nodes,links,h=260,o={}){ // nodes {id:[x%,y%,label,tone,small]} links [{a,b,l,t,x}] tone hi bad off
+  const W=Math.max(320,Math.min(o.w||900,SW)-30),X=n=>50+(W-100)*nodes[n][0]/100,Y=n=>32+(h-64)*nodes[n][1]/100,f={hi:'#ffd23f',bad:'#ff5a36',off:'#e3e7f7'},ls={hi:'#e4572e',bad:'#c93a17',off:'#ccd3ec',ok:'#0c8f6a'};
+  return paper(`<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" font-size="14" fill="#111a44" style="max-width:${W}px;margin:auto">${links.map(l=>{const a=[X(l.a),Y(l.a)],b=[X(l.b),Y(l.b)],k=l.at||.5,m=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];return`<path d="M${a}L${b}" stroke="${ls[l.t]||'#8a93b5'}" stroke-width="${l.t=='hi'?5:2.5}" ${l.t=='off'||l.x?'stroke-dasharray="6 5"':''}/>${l.x?`<text x="${m[0]}" y="${m[1]+8}" text-anchor="middle" font-size="26" font-weight="600" fill="#c93a17">×</text>`:''}${l.l!=null?`<text x="${m[0]}" y="${m[1]+(l.x?-12:-7)}" text-anchor="middle" stroke="#fff" stroke-width="6" paint-order="stroke" font-weight="600">${E(l.l)}</text>`:''}`}).join('')}
+${Object.values(nodes).map(n=>{const x=50+(W-100)*n[0]/100,y=32+(h-64)*n[1]/100,w=Math.max(52,n[2].length*8.6+16);return`<rect x="${x-w/2}" y="${y-17}" width="${w}" height="34" rx="7" fill="${f[n[3]]||'#2340d9'}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-weight="600" fill="${f[n[3]]?'#111a44':'#fff'}">${E(n[2])}</text>${n[4]!=null?`<text x="${x}" y="${y+33>h-2?y-23:y+33}" text-anchor="middle" font-size="13" stroke="#fff" stroke-width="4" paint-order="stroke">${E(n[4])}</text>`:''}`}).join('')}</svg>`)}
+/* ---- fault finding game: used by every Fault Bank lab ----
+   faults {id:{n,sym,fix,why}}   tests [{id,n,cmd,out:{fault:text,_:text}}] */
+function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F=f=>d.faults[f];
+  const left=s=>ids.filter(i=>s.log.every(l=>out(d.tests[l.t],i)===out(d.tests[l.t],s.f)));
+  const p={...d,s:{f:d.first||ids[0],hy:'',log:[],end:''},c:[],
+  act:{new:s=>{let n;do n=ids[Math.floor(Math.random()*ids.length)];while(ids.length>1&&n===s.f);s.f=n;s.hy='';s.log=[];s.end=''},hy:(s,v)=>{s.hy=v},test:(s,v)=>{s.log=[...s.log,{t:+v,h:s.hy}];s.hy=''},end:(s,v)=>{s.end=v},again:s=>{s.hy='';s.log=[];s.end=''}},
+  view:s=>{const L=left(s),last=s.log[s.log.length-1];
+    return`<div class="row play"><button class="go" data-a="new">Break something at random</button><button data-a="again">Clear the log</button></div>`+
+    pc('The user says',`<p style="font-size:19px">${F(s.f).sym}</p>`)+
+    (s.end?pc('',tag(s.end===s.f?'Correct':'Not this one',s.end===s.f?'hi':'bad')+(s.end===s.f?`<h3>${F(s.f).n}</h3><p>${F(s.f).why}</p><p><b>Fix:</b> ${F(s.f).fix}</p><p><b>Check:</b> run the same tests again and compare them with your healthy baseline.</p>`:`<p>${L.includes(s.end)?'Your tests do not prove this yet. Another fault still fits everything you have seen.':'Look at the log. One of your tests already ruled this out.'}</p><button data-a="end" data-v="">Keep looking</button>`)):
+    `<div class="cols">${pc('1. What do you suspect?',`<p>Choose your guess <b>before</b> you test.</p><div class="row">${ids.map(i=>`<button data-a="hy" data-v="${i}" aria-pressed="${s.hy===i}">${F(i).n}</button>`).join('')}</div>`)}${pc('2. Run a test',`<p>${s.hy?'Now pick one test.':'The tests unlock when you have written down a guess.'}</p><div class="row">${d.tests.map((t,i)=>`<button data-a="test" data-v="${i}" ${!s.hy||s.log.some(l=>l.t===i)?'disabled':''}>${t.n}</button>`).join('')}</div>`)}</div>`)+
+    (last?term(`<b>$ ${E(d.tests[last.t].cmd)}</b>\n${E(out(d.tests[last.t],s.f))}`):'')+
+    (s.log.length?paper(`<div class="scroll">${tbl(['#','Guess written first','Test','What you saw','Ruled out'],s.log.map((l,i)=>{const b=ids.filter(x=>s.log.slice(0,i).every(q=>out(d.tests[q.t],x)===out(d.tests[q.t],s.f))),g=b.filter(x=>out(d.tests[l.t],x)!==out(d.tests[l.t],s.f));return[i+1,F(l.h).n,d.tests[l.t].n,E(out(d.tests[l.t],s.f)).split('\n')[0],g.map(x=>F(x).n).join(', ')||'nothing new']}))}</div>`,'Your diagnostic log'):'')+
+    (s.log.length&&!s.end?pc('3. Name the fault',`<div class="row">${ids.map(i=>`<button data-a="end" data-v="${i}" ${L.includes(i)?'':'style="opacity:.55"'}>${F(i).n}</button>`).join('')}</div>`):'')},
+  nums:s=>[[s.log.length,'tests run'],[left(s).length,'faults that still fit',left(s).length==1?'ok':'']],
+  say:s=>s.end===s.f?'You named the fault and your log shows how you proved it.':!s.log.length?'A fault is active. You see only what the user reports. Write a guess, then choose the test that can prove it wrong.':left(s).length==1?'Only one fault still fits everything you saw. Name it now.':`${left(s).length} faults still fit: ${left(s).map(i=>F(i).n).join(', ')}. Choose a test that gives a different answer for each of them.`};
+  return p}
+const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
+
+function LAB(L){
+  const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
+  P.forEach(p=>S[p.id]={...p.s});
+  const tabs=[...P.map(p=>[p.id,p.tab]),['results','Results'],['quiz','Quiz']],cur=()=>Math.max(0,tabs.findIndex(t=>'#'+t[0]===location.hash)),val=(x,...a)=>typeof x=='function'?x(...a):x??'';
+  document.body.innerHTML=`<header class="band" style="padding-bottom:0"><div class="in"><div class="top"><h1>Session ${META.n}: ${META.t}</h1><span>${META.co} · Virtual Lab ${L.id}</span><a href="index.html" id="home">All sessions</a></div><nav id="nav" aria-label="Parts of this lab">${tabs.map(t=>`<a href="#${t[0]}">${t[1]}</a>`).join('')}</nav></div></header><main>${P.map((p,k)=>`<section id="s-${p.id}" hidden><div class="band"><div class="in">${k?'':`<p class="aim"><b>Goal of this session:</b> ${META.d}</p>`}<div class="part">${p.part}</div><h2>${p.h}</h2><p>${p.intro}</p></div></div>
+<div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
+${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+<section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
+<section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
+<div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
+  if(window.name==='labview')$('home').hidden=true;
+  function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
+    SW=$('v-'+p.id).clientWidth||800;PL=[];
+    p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
+  const stop=()=>{clearInterval(timer);timer=0};
+  function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
+  function res(){$('hide').textContent=hide?'Show the answers':'Hide the answers';$('res').innerHTML=L.tables.map((t,k)=>`<div class="res">${t.cap?`<h3>${t.cap}</h3>`:''}<div class="scroll"><table><thead><tr>${t.head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${val(t.rows).map((r,i)=>`<tr data-r="${k}-${i}" class="${hide&&!veil[k+'-'+i]?'veil':''}">${r.map((c,j)=>`<td data-l="${E(t.head[j])}"><span>${c}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}
+  function quiz(){$('quiz').innerHTML=L.quiz.map((q,k)=>{const d=k in A;return`<div class="q"><h3>${q[0]}</h3>${q[1].map((_,j)=>{const i=(j+k+1)%q[1].length;return[q[1][i],i]}).map(([t,i])=>`<button data-q="${k}" data-i="${i}" ${d?'disabled style="opacity:1"':''} class="${d&&i==q[2]?'yes':d&&i==A[k]?'no':''}">${t}</button>`).join('')}${d?`<p><b>${A[k]==q[2]?'Correct.':'Not quite.'}</b> ${q[3]}</p>`:''}</div>`}).join('');const n=Object.keys(A).length,g=L.quiz.filter((q,k)=>A[k]===q[2]).length;$('score').innerHTML=n==L.quiz.length?`${tag(`${g} of ${n} correct`,g==n?'hi':'')}<button id="redo">Try again</button>`:'';
+    if(n==L.quiz.length)try{localStorage.setItem('cnnp-'+L.id,g+'/'+n)}catch{}}
+  function show(){stop();const k=cur();tabs.forEach((t,i)=>{$('s-'+t[0]).hidden=i!=k;const a=$('nav').children[i];i==k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});const a=$('nav').children[k];$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-60;$('prev').style.visibility=k?'visible':'hidden';$('next').textContent=k==tabs.length-1?'Start again':'Next: '+tabs[k+1][1];draw()}
+  addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+  const go=i=>{location.hash=tabs[(i+tabs.length)%tabs.length][0]};
+  document.addEventListener('input',e=>{const p=P[cur()],i=e.target.dataset.c;if(!p||i==null)return;const c=p.c[i];stop();S[p.id][c.k]=c.y=='v'?c.v[+e.target.value]:c.y=='r'?+e.target.value:e.target.value;p.fix?.(S[p.id],c.k);draw()});
+  document.addEventListener('click',e=>{const b=e.target.closest('button'),r=e.target.closest('tr.veil');if(r){veil[r.dataset.r]=1;return res()}if(!b)return;const p=P[cur()],d=b.dataset;
+    if(b.id=='next')return go(cur()+1);if(b.id=='prev')return go(cur()-1);if(b.id=='hide'){hide=!hide;veil={};return res()}if(b.id=='redo'){for(const k in A)delete A[k];return quiz()}
+    if(d.q!=null){A[d.q]=+d.i;quiz();return document.querySelector(`[data-q="${d.q}"]`)?.closest('.q').scrollIntoView({block:'nearest'})}
+    if(!p)return;const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
+    if(d.c!=null){const c=p.c[d.c];stop();s[c.k]=c.y=='t'?d.j=='1':c.o[d.j][0];p.fix?.(s,c.k);return draw()}
+    if(d.pl){if(d.pl=='play')return play(p);stop();s[p.play.k]=d.pl=='0'?0:Math.max(0,Math.min(p.play.max(s),s[p.play.k]+ +d.pl));return draw()}
+    if(d.a){stop();p.act[d.a](s,d.v);draw();const f=[...document.querySelectorAll(`#v-${p.id} [data-a="${d.a}"]`)].find(x=>x.dataset.v===d.v);return f?.focus({preventScroll:true})}
+    if(d.st!=null){stop();const q=p.steps[d.st];Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,structuredClone(p.s));typeof q.set=='function'?q.set(s):Object.assign(s,q.set);if(q.go)play(p);else draw();$('s-'+p.id).querySelector('.stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+  document.addEventListener('pointermove',e=>{const g=e.target.closest?.('svg[data-p]');if(!g){$('tip').hidden=true;return}const q=PL[g.dataset.p];if(!q)return;const b=g.getBoundingClientRect(),X=(e.clientX-b.left)*q.W/b.width,t=(X-q.L)/q.pw;if(t<0||t>1){$('tip').hidden=true;return}const x=q.inv(t),at=s=>s.p?s.p.reduce((m,a)=>Math.abs(q.px(a[0])-X)<Math.abs(q.px(m[0])-X)?a:m)[1]:s.f(x);
+    g.querySelector('.cur').setAttribute('d',`M${X} ${q.Tp}V${q.Tp+q.ph}`);const T=$('tip');T.innerHTML=`${E(q.o.xl||'x')}: ${E(q.FX(+x.toPrecision(3)))}<br>`+q.o.s.map(s=>`${E(s.n)}: <b>${E(q.FY(+(+at(s)).toPrecision(4)))}</b>`).join('<br>');T.hidden=false;T.style.left=Math.max(4,Math.min(innerWidth-T.offsetWidth-8,e.clientX+14))+'px';T.style.top=Math.max(4,e.clientY-T.offsetHeight-12)+'px'});
+  let w0=0;const ro=new ResizeObserver(()=>{if(Math.abs(innerWidth-w0)>4){w0=innerWidth;if(P[cur()])draw()}});ro.observe(document.body);
+  const start=d=>{if(d?.S)for(const k in d.S)if(S[k])Object.assign(S[k],d.S[k]);show()},H=window.claude?.hot;H?.snapshot?.(()=>({S}));start(H?.data);H?.ready?.(d=>{if(d?.S)start(d)});
+  window.__lab={L,S,P};
+}
+
+/* ===== Lab 2B ===== */
+{
+const mean=s=>5+495*s/100,pq=(p,s)=>p<=1-s/100+1e-12?5:500,fan=(n,s)=>pq(.5**(1/n),s),fq=n=>.5**(1/n)*100;
+const samp=s=>{const r=rng(s.seed*97),o=[];for(let i=0;i<4000;i++)o.push(r()<s.p/100?500:5);const m=o.reduce((a,b)=>a+b)/4000;let c=[];for(let k=0;k<801;k++){let x=0;for(let j=0;j<s.n;j++)x=Math.max(x,r()<s.p/100?500:5);c.push(x)}c.sort((a,b)=>a-b);o.sort((a,b)=>a-b);return{m,p50:o[1999],p99:o[3959],p995:o[3979],f:c[400]}};
+/* modelled test network: 0.4 ms base round trip, 940 Mbit/s */
+const C={base:['Baseline, idle',.4,.6,940,'0%','What “healthy” looks like. Every later test is compared with this.'],
+d20:['+20 ms delay',20.4,20.7,905,'0%','Delay moves every ping by the same amount.'],
+j5:['+20 ms delay, 5 ms jitter',20.4,32,310,'0%','The middle stays the same and p99 grows. Jitter also reorders packets, and TCP slows down.'],
+l05:['+0.5% loss',.4,.6,410,'0.5%','Ping looks perfect, but TCP slows down after every loss.'],
+r200i:['10 Mb/s, 200-pkt buffer, idle',1.6,2,'–','0%','A large buffer does no harm while it is empty.'],
+r200:['10 Mb/s, 200-pkt buffer, loaded',215,240,9.6,'0%','Bufferbloat: the full buffer adds about 240 ms.'],
+r20:['10 Mb/s, 20-pkt buffer, loaded',19,24,9.4,'0.4%','Ten times less delay for almost the same speed.']};
+const cmd={base:'ping -c 1000 -i 0.01 srv01\niperf3 -c srv01 -t 30 -O 5      # run it three times',d20:'tc qdisc add dev eth1 root netem delay 20ms',j5:'tc qdisc change dev eth1 root netem delay 20ms 5ms distribution normal',l05:'tc qdisc change dev eth1 root netem loss 0.5%',r200i:'tc qdisc replace dev eth1 root handle 1: tbf rate 10mbit burst 15kb limit 300000',r200:'iperf3 -c srv01 -t 30 &\nping -c 200 -i 0.1 srv01',r20:'tc qdisc replace dev eth1 root handle 1: tbf rate 10mbit burst 15kb limit 30000'};
+const hist=k=>{const c=C[k],r=rng(5),v=[];for(let i=0;i<300;i++){const u=r(),z=u<.5?u*2:1+(u-.5)*2;v.push(Math.max(.2,c[1]+(c[2]-c[1])*(z-1)*(z>1?.99*(z-1)+.05:.5)))}return v};
+const bdp=s=>{const R=s.g*1e6,T=s.t/1e3,b=R*T/8,ask=s.w*1024,use=s.sc?ask:Math.min(ask,65535),x=Math.min(R,use*8/T);return{b,use,x,u:x/R*100}},sz=v=>v>=1048576?(v/1048576).toFixed(2)+' MiB':(v/1024).toFixed(1)+' KiB',sp=v=>v>=1e9?N(v/1e9,v%1e9?2:0)+' Gbit/s':(v/1e6).toFixed(v<1e8?1:0)+' Mbit/s',gl=v=>v>=1000?v/1000+' Gbit/s':v+' Mbit/s',D={g:1000,t:40,w:64,sc:false};
+LAB({id:'2B',title:'Percentiles and a baseline',sub:'Impairment, baseline, and the number that lies',
+parts:[
+{id:'tail',tab:'The average lies',part:'Part 1, steps 1 to 4',h:'Why the average hides slow requests',
+ intro:'Most requests take 5 ms. A few take 500 ms. The <b>average</b> (mean) mixes them. A <b>percentile</b> does not: p99 = 5 ms means that 99 of 100 requests need 5 ms or less. One web page often asks many servers, and it must wait for the slowest one. This is <b>fan-out</b>.',
+ s:{p:1,n:50,seed:0},c:[V('p','Slow requests',[0,.5,1,2,3,4,5,7,10],v=>v+'%'),V('n','Servers asked for one page (N)',[1,2,5,10,20,34,35,50,68,69,80,100,150,200]),O('seed','Numbers',[[0,'Exact'],[1,'Random run 1'],[2,'Random run 2'],[3,'Random run 3']])],
+ view:s=>{const f=s.seed?samp(s).f:fan(s.n,s.p);return pc('100 requests to one server',`<div class="grid" style="grid-template-columns:repeat(25,1fr)">${range(1,100).map(i=>`<i class="${i>100-s.p?'x':'a'}" style="min-height:18px"></i>`).join('')}</div><p style="margin-top:8px">White: 5 ms. Red: 500 ms.</p>`)+plot({t:'Typical page',x:[1,200],y:[0,600],h:230,xl:'servers asked for one page (N)',yl:'Typical page time (median), ms',s:[{n:'median page',p:range(1,200).map(n=>[n,fan(n,s.p)])}],m:[{x:s.n,y:f,l:f+' ms'}]})},
+ nums:s=>{const m=s.seed?samp(s):{m:mean(s.p),p50:5,p99:pq(.99,s.p),p995:pq(.995,s.p),f:fan(s.n,s.p)};return[[m.m.toFixed(2)+' ms','average'],[m.p50+' ms','p50, the middle request'],[m.p99+' ms','p99',m.p99>5?'bad':''],[m.p995+' ms','p99.5',m.p995>5?'bad':''],[m.f+' ms','typical page',m.f>5?'bad':'ok']]},
+ say:s=>{const f=fan(s.n,s.p),h=(1-(1-s.p/100)**s.n)*100;return`A page that asks ${s.n} server${s.n>1?'s':''} meets at least one slow answer ${h.toFixed(0)}% of the time. ${f>5?'That is more than half, so the <b>typical</b> page is slow, although each server is fast almost always.':'That is less than half, so the typical page is still fast.'}`},
+ tip:'The average moves slowly and warns nobody. Look at p99 and at the pages that people really open.',
+ steps:[
+ {n:'1',t:'Start values',d:'1% of requests are slow. Read the four numbers.',set:{},o:'Average <b>9.95</b>, p50 <b>5</b>, p99 <b>5</b>, p99.5 <b>500 ms</b>.',w:'Exactly 99% are fast, so p99 still falls on a fast request. p99.5 falls on a slow one.'},
+ {n:'2',t:'More slow requests',d:'Raise the share from 1% to 2% and then 5%.',set:{p:5},o:mini(['Slow','Average','Typical page, N = 50'],[1,2,5].map(p=>[p+'%',mean(p).toFixed(2)+' ms',fan(50,p)+' ms'])),w:'The average climbs gently. The typical page does not move at all, and then jumps from 5 to 500 ms.'},
+ {n:'3',t:'More servers for one page',d:'Go back to 1%. Raise N until the typical page becomes slow.',set:{n:69},o:'It jumps at <b>N = 69</b>.',w:'All 68 answers are fast in 0.99<sup>68</sup> = 50.5% of pages. With 69 it is 49.98%, so more than half of the pages are slow.'},
+ {n:'4',t:'Change the random numbers',d:'Try three random runs.',set:{seed:2},o:'The average moves a little. The conclusions stay the same.',w:'Chance moves the numbers a little. A good result does not depend on one lucky run.'}]},
+{id:'net',tab:'Test the network',part:'Part 2, steps 1 to 6',h:'Break a healthy network on purpose',
+ intro:'First measure the network when it is healthy. This is the <b>baseline</b>. Then add one problem at a time and measure again. <b>RTT</b> is the time to the other computer and back. The numbers here come from a model of the lab network, so your own network will give slightly different ones.',
+ s:{k:'base'},c:[O('k','Condition',[['base','Healthy'],['d20','20 ms delay'],['j5','Delay and jitter'],['l05','0.5% loss'],['r200i','Slow link, idle'],['r200','Slow link, big buffer, busy'],['r20','Slow link, small buffer, busy']])],
+ view:s=>{const c=C[s.k],v=hist(s.k),b=s.k=='r200'?200:s.k=='r20'?20:s.k=='r200i'?0:-1;return plot({t:'Ping',x:[0,300],y:[0,Math.max(30,c[2]*1.15)],h:230,xl:'ping number',yl:'Round trip time, ms',s:[{n:'RTT',p:v.map((y,i)=>[i,y])}],hl:[{y:c[2],l:'p99 = '+c[2]+' ms'}]})+(b>=0?pc(`Buffer in front of the slow link: ${s.k=='r20'?20:200} packets`,`<div class="row" style="gap:2px">${range(1,s.k=='r20'?20:200).map(i=>`<span style="width:${s.k=='r20'?22:7}px;height:20px;background:${b?'#ffd23f':'#ffffff40'};border-radius:2px"></span>`).join('')}</div><p style="margin-top:8px">${b?`A ping must wait behind ${b} full packets: ${b} × 12,000 bits ÷ 10,000,000 = ${b*1.2} ms.`:'Empty. A ping does not wait.'}</p>`):'')},
+ nums:s=>{const c=C[s.k];return[[c[1]+' ms','RTT p50'],[c[2]+' ms','RTT p99',c[2]>100?'bad':''],[c[3]=='–'?'–':c[3]+' Mbit/s','speed'],[c[4],'loss']]},say:s=>C[s.k][5],
+ tip:'A buffer that is too large keeps the link busy but makes everyone wait. This is called <b>bufferbloat</b>. A little loss is useful: it tells TCP to slow down.',
+ steps:[
+ {n:'1–2',t:'Measure the healthy network',d:'Turn off offloads. Write down the CPU load. Send 1,000 pings and run iperf3 three times.',set:{},o:'p50 0.4 ms, p99 0.6 ms, 940 Mbit/s.',w:'You can only see that something is wrong if you know what is normal.',cmd:'ethtool -K eth1 tso off gso off gro off      # on both hosts\nuptime\n'+cmd.base},
+ {n:'3a',t:'Add 20 ms of delay',d:'Add only this one change.',set:{k:'d20'},o:'p50 and p99 both rise by 20 ms.',w:'Every packet waits the same extra time.',cmd:cmd.d20},
+ {n:'3b',t:'Add 5 ms of jitter',d:'<b>Jitter</b> means that the delay changes from packet to packet.',set:{k:'j5'},o:'p50 stays at 20 ms, p99 grows to about 32 ms and the speed drops.',w:'Some packets overtake others. TCP thinks that packets are missing.',cmd:cmd.j5},
+ {n:'3c',t:'Lose 0.5% of the packets',d:'Remove the delay first.',set:{k:'l05'},o:'Ping looks normal, but the speed falls by more than half.',w:'TCP halves its sending rate after a loss.',cmd:cmd.l05},
+ {n:'3d',t:'Limit the link to 10 Mbit/s',d:'Give it a buffer of 200 packets. Do not send anything yet.',set:{k:'r200i'},o:'The ping is still fast.',w:'The buffer is empty.',cmd:cmd.r200i},
+ {n:'4',t:'Ping while a transfer runs',d:'This is the whole lab. Start iperf3 and ping at the same time.',set:{k:'r200'},o:'p99 rises from 2 ms to <b>about 240 ms</b>. Loss is 0% and the speed is full.',w:'TCP fills the buffer. Every ping waits behind 200 packets. A dashboard with speed and loss says that all is well, but users suffer.',cmd:cmd.r200},
+ {n:'5',t:'Make the buffer smaller',d:'Change it from 200 to 20 packets and repeat step 4.',set:{k:'r20'},o:'p99 falls to <b>about 24 ms</b>. The speed is almost the same.',w:'10 times less buffer means 10 times less waiting. The few lost packets tell TCP the right speed early.',cmd:cmd.r20},
+ {n:'6',t:'Clean up',d:'Remove every change and check that the baseline is back.',set:{},o:'The numbers match step 2.',w:'A forgotten setting would spoil every measurement in the next sessions.',cmd:'tc qdisc del dev eth1 root\ntc qdisc show dev eth1'}]},
+{id:'bdp',tab:'BDP',part:'Part 3, bandwidth-delay product',h:'How much data fits into the path?',
+ intro:'Think of the path as a water pipe. Its width is the link speed and its length is the round trip time. The <b>bandwidth-delay product (BDP)</b> is the water inside: speed × round trip time. The sender may send only one <b>window</b> of data before it must wait for an answer. If the window is smaller than the BDP, the pipe is partly empty.',
+ s:D,c:[V('g','Link speed',[10,50,100,500,1000,2500,10000],gl),V('t','Round trip time',[1,5,10,20,40,80,150,300,600],v=>v+' ms'),V('w','Window that the sender wants',[8,16,32,64,128,256,512,1024,2048,4096,5120,8192,16384],v=>v>=1024?v/1024+' MiB':v+' KiB'),T('sc','Window scaling')],
+ view:s=>{const m=bdp(s),f=Math.min(100,m.u),W=Math.max(m.b*1.6,s.w*1024*1.2)/1024;return paper(`<div style="height:46px;border:2px solid #111a44;border-radius:23px;overflow:hidden;background:#eef1ff"><div style="height:100%;width:${Math.max(.6,f)}%;background:#2340d9"></div></div><p style="margin-top:8px">Blue: data on its way. Light: empty pipe.</p>`,'The pipe, one round trip long')+plot({t:'Speed and window',x:[0,W],y:[0,s.g*1.1],h:240,xl:'window, KiB',yl:'Speed that you get, Mbit/s',s:[{n:'speed',f:w=>Math.min(s.g,w*1024*8/s.t/1e3)}],vl:[{x:m.b/1024,l:'BDP: '+sz(m.b)}],m:[{x:m.use/1024,y:m.x/1e6,l:sp(m.x)}]})},
+ nums:s=>{const m=bdp(s);return[[sz(m.b),'BDP, the data that fills the path'],[sz(m.use),'window that is really used'],[sp(m.x),'speed that you get',m.u>90?'ok':'bad'],[m.u.toFixed(m.u<10?2:0)+'%','of the link is used']]},
+ say:s=>{const m=bdp(s);return m.u>99?'The window is at least as big as the BDP, so the pipe is always full. Now the link decides the speed.':`The sender sends ${sz(m.use)} and then waits for the answer. It could have sent ${sz(m.b)} in that time.${!s.sc&&s.w>64?' You asked for a bigger window, but without <b>window scaling</b> TCP cannot use more than 65,535 bytes.':''} A faster link would not help here.`},
+ tip:'BDP = speed × round trip time ÷ 8 (in bytes). To fill the link, the window must be at least as big as the BDP. Otherwise speed = window ÷ round trip time.',
+ steps:[
+ {n:'1',t:'Calculate the BDP',d:'1 Gbit/s and 40 ms.',set:{},o:()=>`BDP = 1,000,000,000 × 0.040 ÷ 8 = <b>5,000,000 bytes</b> (${sz(bdp(D).b)}).`,w:'This much data is on its way before the first answer comes back.'},
+ {n:'2',t:'The old window of 64 KiB',d:'Leave window scaling off. Which speed do you get?',set:{},o:()=>`<b>${sp(bdp(D).x)}</b>, only ${bdp(D).u.toFixed(2)}% of the link.`,w:'65,535 bytes × 8 ÷ 0.040 s = 13.1 Mbit/s. The sender waits most of the time.'},
+ {n:'3',t:'Buy a faster link',d:'Change the link to 10 Gbit/s.',set:{g:10000},o:()=>`Still <b>${sp(bdp({...D,g:10000}).x)}</b>.`,w:'The link speed is not in the formula window ÷ round trip time. The money is wasted.'},
+ {n:'4',t:'Use a bigger window',d:'Ask for 5 MiB, first without and then with window scaling.',set:{w:5120,sc:true},o:()=>`Without scaling: ${sp(bdp({...D,w:5120}).x)}. With scaling: <b>${sp(bdp({...D,w:5120,sc:true}).x)}</b>.`,w:'The window field in the TCP header has 16 bits, so it ends at 65,535. Window scaling multiplies this number.',cmd:'sysctl net.ipv4.tcp_window_scaling      # 1 = on\nsysctl net.ipv4.tcp_rmem net.ipv4.tcp_wmem\nss -ti      # look for wscale and cwnd'},
+ {n:'5',t:'Make the way shorter',d:'Keep the small window. Change the round trip from 40 to 20 ms.',set:{t:20},o:()=>`The speed doubles to <b>${sp(bdp({...D,t:20}).x)}</b>.`,w:'The answers come back in half the time. This is one reason to place servers near the users.'}]}],
+tables:[{cap:'Part 1: in the browser',head:['Slow requests','Average','Typical page (N = 50)'],rows:[1,2,5].map(p=>[p+'%',mean(p).toFixed(2)+' ms',fan(50,p)+' ms'])},{cap:'Part 2: network measurements (from a model, yours will differ a little)',head:['Condition','RTT p50','RTT p99','Speed','Loss','What it shows'],rows:Object.values(C).map(c=>[c[0],c[1]+' ms',c[2]+' ms',c[3]=='–'?'–':c[3]+' Mbit/s',c[4],c[5]])},
+{cap:'Part 3: bandwidth-delay product',head:['Link','Round trip','BDP','Speed with a 64 KiB window, no scaling'],rows:()=>[[100,10],[1000,10],[1000,40],[10000,40],[50,600]].map(([g,t])=>{const m=bdp({...D,g,t});return[gl(g),t+' ms',sz(m.b),`${sp(m.x)} (${m.u.toFixed(m.u<10?2:0)}%)`]})}],
+quiz:[['p99 is 20 ms. What does this mean?',['The average is 20 ms','99 of 100 requests take 20 ms or less','99 requests failed'],1,'Only 1 of 100 is slower.'],
+['Each server is slow in 1% of cases. A page asks 100 servers. What is the typical page like?',['Fast','Slow','It fails'],1,'63% of the pages meet at least one slow server.'],
+['Speed is full and loss is zero, but calls sound bad during downloads. What do you suspect?',['A broken cable','A buffer that is too large','Wrong IP address'],1,'This is bufferbloat. Measure ping while a transfer runs.'],
+['Why do you measure a baseline before you test?',['It makes the network faster','To know what normal looks like','tc needs it'],1,'A fault is a difference from normal.'],
+['A link has 1 Gbit/s and 40 ms. The window is 64 KiB. How do you get more speed?',['Buy a 10 Gbit/s link','Use a bigger window','Use smaller packets'],1,'The window is far smaller than the BDP of 5,000,000 bytes, so the sender waits most of the time.']]});
+}
+</script></body></html>

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Session 5: Socket walkthrough, backlog and HTTP framing</title>
+<meta name="claude:search" content="Interactive simulator that teaches first-time learners how HTTP travels over TCP. Eight lessons: follow the socket calls, fill the listen backlog, build a request, compare keep-alive with close, watch recv() calls, set a wrong Content-Length, mix two length rules and change the chunk size. Each lab step has a button, an observation and a reason, followed by a results table and a quiz. Bytes appear as cells on a white paper tape over a cobalt blue stage. Also known as an HTTP framing or request smuggling demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rubik:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1030);--ink:light-dark(#111a44,#eef1ff);--soft:light-dark(#4a5377,#b4bde6);--line:light-dark(#cfd6f3,#2d3878);--stage:light-dark(#2340d9,#1c33b4);--deep:light-dark(#182ea8,#12227f);--tape:#fff;--tink:#111a44;--mark:#ffd23f;--bad:#ff5a36;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:24px max(5vw,16px)}.in{max-width:1160px;margin:auto}
+h1{font-size:22px;font-weight:600;margin:0 0 12px}h2{font-size:clamp(30px,5vw,46px);line-height:1.08;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h3{font-size:19px;font-weight:600;margin:0 0 6px}p{margin:0 0 10px;max-width:68ch}
+nav{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}
+nav a{flex:none;padding:10px 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500;border:1px solid var(--line)}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section[hidden]{display:none}
+.stage{background:var(--stage);color:#fff}
+button,select,input{font:inherit}button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #ffffff80;background:transparent;color:#fff;cursor:pointer;font-weight:500;font-size:16px}
+button:hover{background:#ffffff1f}button[aria-pressed=true]{background:#fff;color:var(--tink);border-color:#fff}
+button.go{background:var(--mark);color:var(--tink);border-color:var(--mark);font-weight:600;padding-inline:26px}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}.plain :focus-visible,nav :focus-visible{outline-color:#2340d9}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.row>b{font-weight:500;margin-right:4px;flex-basis:100%;font-size:15px}
+.grp{margin-right:20px}
+input[type=range]{width:100%;accent-color:var(--mark);height:44px;margin:0}
+.tape{background:var(--tape);color:var(--tink);font:700 15px/1 var(--mono);padding:9px 8px;border-radius:3px;display:flex;flex-wrap:wrap;row-gap:4px;border-block:3px dotted #c7cff0}
+.tape i{font-style:normal;min-width:13px;height:23px;display:grid;place-items:center;border-right:1px solid #dfe4f8;padding:0 2px}
+.tape .c{background:var(--mark);font-size:12px}.tape .x{background:var(--bad);color:#fff}.tape .m{border:1px dashed var(--bad);color:#b32b0e}.tape .h{box-shadow:inset 0 -4px var(--mark)}
+.duo{display:grid;grid-template-columns:minmax(0,1.25fr) 90px minmax(0,1fr);gap:16px;align-items:stretch}
+.pc{background:var(--deep);border-radius:10px;padding:16px}.pc h3 small{font-weight:400;font-size:15px;opacity:.85}
+.pc .tape{margin-bottom:6px}.pc .empty{opacity:.85;font-size:15px}
+.wire{position:relative;align-self:center;height:4px;background:#fff}.wire u{position:absolute;top:-10px;left:0;width:30px;height:24px;background:var(--mark);border-radius:3px;opacity:0}
+.wire.out u{animation:go .8s linear}.wire.back u{animation:go .8s linear reverse}@keyframes go{0%{left:0;opacity:1}100%{left:calc(100% - 30px);opacity:1}}
+.code{display:inline-block;font-weight:600;font-size:clamp(22px,3vw,30px);line-height:1.15;padding:8px 14px;border-radius:6px;background:#fff;color:var(--tink);margin:0 8px 8px 0}.code.err{background:var(--bad);color:#1d0700}.code.wait{background:transparent;color:#fff;border:2px dashed #fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,3vw,40px)}
+.lad{list-style:none;margin:10px 0;padding:0;font-size:14px}.lad li{height:27px;position:relative;text-align:center;line-height:20px}
+.lad li::before{content:"";position:absolute;left:0;right:0;bottom:4px;height:2px;background:currentColor}.lad li::after{content:"";position:absolute;bottom:0;border:5px solid transparent}
+.lad .r::after{right:-2px;border-left:9px solid currentColor;border-right:0}.lad .l::after{left:-2px;border-right:9px solid currentColor;border-left:0}
+.lad .s{color:var(--mark);font-weight:600}.lad .off{opacity:.12}
+.ends{display:flex;justify-content:space-between;font-size:15px;font-weight:500;border-bottom:1px solid #ffffff60}
+.big{font-size:clamp(30px,5vw,44px);font-weight:600;line-height:1.1}.nums{display:flex;flex-wrap:wrap;gap:10px 30px;margin:12px 0}.nums div{font-size:15px}.nums .big{font-size:clamp(28px,4vw,40px)}
+.recvs{display:flex;flex-wrap:wrap;gap:6px;max-height:330px;overflow:auto}.recvs .tape{padding:5px}.recvs figure{margin:0}.recvs figcaption{font-size:13px}
+.lab{font-weight:500;margin:14px 0 6px}
+.bars{display:grid;grid-template-columns:64px 1fr;gap:6px 10px;align-items:center;font-size:15px}.bars div{display:flex;align-items:center;gap:8px;white-space:nowrap}.bars s{display:block;height:26px;background:#ffffff70;min-width:2px;flex:none;border-radius:2px}.bars .on s{background:var(--mark)}.bars .on{font-weight:600}
+.plain .two{align-items:start}.key{border-top:3px solid var(--ink);padding-top:12px}
+.nx{display:flex;justify-content:space-between;gap:10px;margin-top:22px}.plain button{color:var(--ink);border-color:var(--soft)}.plain button:hover{background:var(--line)}.plain button.go{color:var(--tink);border-color:var(--mark)}
+.q{margin-bottom:26px}.q button{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400}.q button.yes{background:#fff;color:var(--tink)}.q button.no{background:var(--bad);color:#1d0700;border-color:var(--bad)}.q p{margin-top:8px}
+code{font:500 .92em var(--mono);overflow-wrap:anywhere}footer{font-size:15px;color:var(--soft)}
+@media(max-width:640px){.duo{grid-template-columns:1fr}.wire{width:4px;height:36px;justify-self:center}.wire u{left:-13px;top:0}.wire.out u{animation-name:dn}.wire.back u{animation-name:dn}@keyframes dn{0%{top:-8px;opacity:1}100%{top:20px;opacity:1}}.plain .two{grid-template-columns:1fr}.lad{font-size:13px}.stage .band{padding-block:20px}}
+@media(prefers-reduced-motion:reduce){.wire u{animation:none!important}}
+.part{font-size:16px;color:var(--soft);margin:0 0 6px}
+.steps{border-top:1px solid var(--line)}.steps h2{font-size:clamp(26px,3.6vw,34px)}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1.15fr);gap:8px 22px;padding:22px 0;border-top:1px solid var(--line)}
+.st>b{font-size:34px;line-height:1;font-weight:600}.st h3{margin-bottom:8px}.st dl{margin:0}.st dt{font-weight:600;font-size:15px}.st dd{margin:0 0 10px;max-width:62ch}
+details{grid-column:2/-1}summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+pre{overflow-x:auto;margin:0 0 8px;background:var(--stage);color:#fff;padding:14px;border-radius:8px;font:500 14px/1.6 var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:16px}th{text-align:left;font-weight:600;padding:10px 14px 10px 0;border-bottom:2px solid #fff}td{vertical-align:top;padding:14px 14px 14px 0;border-bottom:1px solid #ffffff50}td:nth-child(2){font-weight:600;font-size:18px;width:32%}td:first-child{width:26%}td small{display:block;font-weight:400;font-size:15px;margin-top:4px}
+.stage a{color:#fff;text-underline-offset:3px}.stage code{font-size:.95em}
+@media(max-width:640px){.st{grid-template-columns:34px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:28px}thead{display:none}tr{display:block;padding:14px 0;border-bottom:1px solid #ffffff50}td,td:first-child,td:nth-child(2){display:block;width:auto;border:0;padding:3px 0}td:first-child{font-weight:600}td::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}}
+</style></head><body>
+<header class="band" style="padding-bottom:0"><div class="in"><div style="display:flex;gap:4px 18px;align-items:baseline;flex-wrap:wrap"><h1>Session 5: Socket walkthrough, backlog and HTTP framing</h1><span style="color:var(--soft)">CO2 · Virtual Lab 4A</span><a href="index.html" id="home" style="margin-left:auto;color:var(--ink)">All sessions</a></div><nav id="nav" aria-label="Lessons"></nav></div></header>
+<main>
+
+<section id="s-sockets" hidden><div class="band"><div class="in"><p style="max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px"><b>Goal of this session:</b> Examine socket communication and connection backlogs, implement HTTP message framing, and investigate framing-related errors.</p><div class="part">Part A, socket walkthrough</div><h2>How two programs start to talk</h2>
+<p>A program uses the network through a <b>socket</b>. It works like a telephone: you get one, you call or you wait for calls, you talk, and you hang up. Each action is one <b>call</b> to the system. Some calls send packets. Others only change something inside the computer.</p></div></div>
+<div class="stage band"><div class="in"><div class="row" id="smode"><b>What should a call do when it is not ready?</b></div>
+<div class="row"><button class="go" id="splay">Play all 16 calls</button><button id="sback">Back</button><button id="snext">Next call</button><button id="sre">Start again</button></div>
+<div class="tape" id="sgrid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,150px) minmax(0,1fr);gap:0;font:500 14px/1.3 var(--mono)"></div><div class="nums" id="snum" aria-live="polite"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="whys"></p></div><div class="key"><h3>Remember</h3><p><code>accept()</code> sends no packets. The system finishes the handshake alone, and <code>accept()</code> only picks up a connection that is ready. If <code>recv()</code> returns 0, the other side has finished sending.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-sockets"></div></div></div></section>
+
+<section id="s-backlog" hidden><div class="band"><div class="in"><div class="part">Part B, connection backlog</div><h2>Who waits before the server says hello?</h2>
+<p>New connections wait in two lines. The <b>SYN queue</b> holds connections whose handshake is not finished. The <b>accept queue</b> holds finished connections until the program calls <code>accept()</code>. The number in <code>listen(backlog)</code> is the size of the second line.</p></div></div>
+<div class="stage band"><div class="in"><div class="two"><div><label class="lab" for="brate">New connections each second: <span id="brate-v"></span></label><input type="range" id="brate" min="0" max="8"></div><div><label class="lab" for="bacc">Time until the program calls accept(): <span id="bacc-v"></span></label><input type="range" id="bacc" min="0" max="9"></div><div><label class="lab" for="blog">Backlog: <span id="blog-v"></span></label><input type="range" id="blog" min="0" max="7"></div><div><label class="lab" for="brtt">Round trip time: <span id="brtt-v"></span></label><input type="range" id="brtt" min="0" max="6"></div></div>
+<div id="bview"></div><div class="nums" id="bnum" aria-live="polite"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="whyb"></p></div><div class="key"><h3>Remember</h3><p>Connections in a line = arrivals each second × waiting time. This is <b>Little's Law</b> from Session 3. A longer line hides a slow program, but it does not make it faster.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-backlog"></div></div></div></section>
+
+<section id="s-request" hidden><div class="band"><div class="in"><div class="part">Part 1, steps 1 and 2</div><h2>Build a request and send it</h2>
+<p>The <b>client</b> is the computer that asks for a page. The <b>server</b> is the computer that answers. The question is plain text and it must follow a few rules. Break a rule and see what the server says.</p></div></div>
+<div class="stage band"><div class="in">
+<div class="row" id="presets"><b>Try one of these</b></div>
+<div class="row" id="opts"><b>Or change the request yourself</b></div>
+<div class="duo"><div class="pc"><h3>Client <small>sends these bytes</small></h3><div id="req"></div><button class="go" id="send" style="margin-top:10px">Send request</button></div>
+<div class="wire" id="wire"><u></u></div>
+<div class="pc"><h3>Server <small id="srvname"></small></h3><div id="rep" aria-live="polite"></div></div></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why1"></p></div><div class="key"><h3>Remember</h3><p>Yellow cells are invisible characters. <code>\r\n</code> (called CRLF) means "end of line". An empty line means "my request is finished".</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-request"></div></div></div></section>
+
+<section id="s-connections" hidden><div class="band"><div class="in"><div class="part">Part 1, steps 3 and 4</div><h2>One connection or many?</h2>
+<p>Before any request, the two computers say hello with three small messages. This is a <b>handshake</b>. With <b>keep-alive</b> they say hello once. With <b>close</b> they say hello again for every page.</p></div></div>
+<div class="stage band"><div class="in"><div class="row" id="pages"><b>How many pages do you want?</b></div><button class="go" id="play2">Play the messages</button>
+<div class="two" style="margin-top:18px" id="ladders"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why2"></p></div><div class="key"><h3>Remember</h3><p>SYN starts a handshake, so count the SYN messages to count connections. ACK means "I received it". FIN means "I am finished".</p><p>Each arrow is one TCP segment. In a real capture the total can differ by a few.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-connections"></div></div></div></section>
+
+<section id="s-recv" hidden><div class="band"><div class="in"><div class="part">Part 2, steps 1 to 4</div><h2>One read is not one message</h2>
+<p>A program reads from the network by calling <code>recv()</code>. TCP delivers bytes in the right order, but it does not mark where a message ends. Press the button to call <code>recv()</code> and see what comes out.</p></div></div>
+<div class="stage band"><div class="in"><div class="row"><span class="row grp" id="how" style="margin-bottom:0"><b>The client sends</b></span><span class="row grp" id="lim" style="margin-bottom:0"><b>Most bytes one recv() may return</b></span><span class="row" id="par" style="margin-bottom:0"><b>The server program</b></span></div>
+<div class="row"><button class="go" id="step3">Call recv()</button><button id="all3">Run to the end</button><button id="re3">Start again</button></div>
+<div class="nums" id="n3" aria-live="polite"></div><div class="recvs" id="recvs" tabindex="0" aria-label="Results of each recv call"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why3"></p></div><div class="key"><h3>Remember</h3><p>Keep every byte in a <b>buffer</b> (a waiting area). Take out a request only when its empty line has arrived. Then call <code>recv()</code> again.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-recv"></div></div></div></section>
+
+<section id="s-length" hidden><div class="band"><div class="in"><div class="part">Part 3, steps 1 and 2</div><h2>Tell the server the wrong length</h2>
+<p><code>Content-Length</code> tells the server how many bytes the body has. The real body is <code>hello</code>, which is 5 bytes. A second, normal request follows it. Move the slider and see which bytes the server takes.</p></div></div>
+<div class="stage band"><div class="in"><label for="cl" class="lab">Content-Length: <span class="big" id="clv"></span></label><input type="range" id="cl" min="0" max="70">
+<div class="row" id="clp" style="margin-top:6px"></div>
+<div class="lab" id="t4a"></div><div class="tape" id="b4"></div><div class="lab" id="t4b"></div><div class="tape" id="r4"></div><div style="margin-top:18px" id="c4" aria-live="polite"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why4"></p></div><div class="key"><h3>Remember</h3><p><b>Too small:</b> leftover bytes damage the next request. <b>Too big:</b> the server takes bytes that are not part of the body, or waits for bytes that never come.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-length"></div></div></div></section>
+
+<section id="s-two-rules" hidden><div class="band"><div class="in"><div class="part">Part 3, step 3</div><h2>Two rules, two different endings</h2>
+<p>Websites often have a <b>proxy</b> in front of the real server. Here an attacker sends one request with two length rules. <code>Content-Length: 6</code> says the body has 6 bytes. <code>Transfer-Encoding: chunked</code> says it ends at the zero chunk, after 5 bytes.</p></div></div>
+<div class="stage band"><div class="in"><div class="row"><span class="row grp" id="px" style="margin-bottom:0"><b>The proxy uses</b></span><span class="row" id="bk" style="margin-bottom:0"><b>The server uses</b></span></div>
+<div id="v5"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why5"></p></div><div class="key"><h3>Remember</h3><p>This attack is called <b>request smuggling</b>. If a request has both rules, reject it. Rejecting is safe even when you do not know what the other computer will do.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-two-rules"></div></div></div></section>
+
+<section id="s-chunks" hidden><div class="band"><div class="in"><div class="part">Part 3, step 4</div><h2>Small chunks cost more</h2>
+<p>A server can send a long answer in pieces called <b>chunks</b>. Each chunk needs a small label with its size, so many small chunks need many labels. The answer here is 8192 bytes.</p></div></div>
+<div class="stage band"><div class="in"><label class="lab" for="cs">Chunk size: <span class="big" id="csv"></span></label><input type="range" id="cs" min="0" max="6"><div class="nums" id="n6"></div>
+<div class="lab">One chunk on the wire</div><div class="tape" id="one6"></div><div class="lab">Extra bytes for each chunk size</div><div class="bars" id="bars6"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why6"></p></div><div class="key"><h3>Remember</h3><p>Double the chunk size and the extra bytes fall by about half. After about 1024 bytes there is little left to save.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-chunks"></div></div></div></section>
+
+<section id="s-observations" hidden><div class="band"><div class="in"><h2>Lab observations</h2><p>This is the results table from the lab, filled in. The HTTP rows come from a real run on a small Linux network. The socket and backlog rows are calculated. If you run the lab yourself, write down your own numbers. They can differ a little.</p></div></div>
+<div class="stage band"><div class="in"><table><thead><tr><th>Experiment</th><th>Observed</th><th>Why</th></tr></thead><tbody id="obs"></tbody></table><div class="row" style="margin:20px 0 0"><button class="go" id="copyobs">Copy the table</button><span id="copied" role="status"></span></div></div></div></section>
+
+<section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check what you learned</h2><p>Eight questions. Choose an answer to see why it is right or wrong.</p></div></div>
+<div class="stage band"><div class="in"><div id="quiz"></div><div class="big" id="score" aria-live="polite"></div></div></div></section>
+</main>
+<div class="band plain"><div class="in"><div class="nx" style="margin:0 0 22px"><button id="prev">Back</button><button class="go" id="next">Next lesson</button></div>
+<footer>Nothing is sent to the internet. The replies, waiting times and observations are copied from a real run on nginx 1.24 and Apache 2.4. "Two rules" is a simplified model of a proxy and a server. The terminal commands need the lab network from the lab manual.</footer></div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const cells=(s,f=()=>'')=>[...s].map((c,i)=>`<i class="${c<' '?'c ':''}${f(i,c)}">${c=='\r'?'\\r':c=='\n'?'\\n':c==' '?'&nbsp;':esc(c)}</i>`).join('');
+const L=[['sockets','Sockets'],['backlog','Backlog'],['request','Request'],['connections','Connections'],['recv','recv()'],['length','Wrong length'],['two-rules','Two rules'],['chunks','Chunks'],['observations','Observations'],['quiz','Quiz']];
+let S={r:{host:1,crlf:1,blank:1,body:0,srv:'nginx'},n:2,how:'slow',lim:4096,par:'once',at:0,cl:2,px:'cl',bk:'ch',cs:0,a:{}};
+let timer=0,run=0;
+const pick=(id,opts,get,set)=>{$(id).insertAdjacentHTML('beforeend',opts.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join(''));
+  $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){set(b.dataset.v);draw()}});
+  marks.push(()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(get(b.dataset.v)))))};
+const marks=[];
+
+
+/* sockets: [side, call, packet, can it wait?, possible error, plain words] */
+const SQ=[['S','socket()','',0,'EMFILE: too many open files','The server asks the system for a socket. It gets a number for it.'],
+['S','bind()','',0,'EADDRINUSE: the port is taken','The server chooses its address and port, for example port 80.'],
+['S','listen(backlog)','',0,'','The server is now ready for calls. The system creates the two waiting lines.'],
+['C','socket()','',0,'EMFILE: too many open files','The client also needs a socket.'],
+['C','connect()','> SYN',1,'ECONNREFUSED or ETIMEDOUT','The client calls the server. It waits for one round trip while the systems shake hands.'],
+['K','(the system answers)','< SYN-ACK',0,'','The system of the server answers alone. The server program does not know anything yet.'],
+['C','connect() is done','> ACK',0,'','The handshake is finished. The connection now waits in the accept queue.'],
+['S','accept()','',1,'EAGAIN: nobody is waiting','The server program picks up a connection that is already finished. No packet is sent.'],
+['C','send(request)','> data',1,'EPIPE or EAGAIN','The request goes into the send buffer. send() can take <b>fewer</b> bytes than you gave it, so check the number.'],
+['S','recv()','',1,'EAGAIN: no data yet','The server takes bytes out of its receive buffer. It can get <b>fewer</b> bytes than it asked for.'],
+['S','send(response)','< data',1,'EPIPE: the other side is gone','The answer travels back. The same rule: check how many bytes were taken.'],
+['C','recv()','',1,'EAGAIN: no data yet','The client reads the answer from its buffer.'],
+['C','shutdown(SHUT_WR)','> FIN',0,'','The client says: I have finished sending. It can still receive.'],
+['S','recv() returns 0','',0,'','Zero is not an error. It means that the client has finished sending.'],
+['S','close()','< FIN',0,'','The server hangs up and gives the socket back.'],
+['C','close()','',0,'','The client also closes. The side that closed first stays in TIME_WAIT for a short time.']];
+S.sk=1;S.md='b';S.b=[4,3,4,3];let ts=0;const stops=()=>{clearInterval(ts);ts=0};
+pick('smode',[['b','Wait (blocking)'],['n','Return at once (non-blocking)']],v=>v==S.md,v=>{S.md=v});
+const mv=d=>()=>{stops();S.sk=Math.max(1,Math.min(16,S.sk+d));draw()};$('snext').onclick=mv(1);$('sback').onclick=mv(-1);$('sre').onclick=mv(-99);
+const plays=()=>{stops();S.sk=1;draw();ts=setInterval(()=>{S.sk++;if(S.sk>=16)stops();draw()},900)};$('splay').onclick=()=>{if(ts){stops();draw()}else plays()};
+function dS(){const c=(t,on,past,al)=>'<div style="padding:5px 8px;overflow-wrap:anywhere;text-align:'+al+';background:'+(on?'var(--mark)':'transparent')+';color:'+(on||past?'var(--tink)':'#5d668a')+';font-weight:'+(on?700:500)+'">'+t+'</div>';
+  $('sgrid').innerHTML=['Client','Packets','Server'].map((t,i)=>'<div style="padding:4px 8px;font:600 15px Rubik,sans-serif;text-align:'+['left','center','right'][i]+'">'+t+'</div>').join('')+SQ.map((q,i)=>{const on=i+1==S.sk,p=i+1<S.sk,w=!q[2]||i+1>S.sk?'':q[2][0]=='>'?q[2].slice(2)+' →':'← '+q[2].slice(2);return c(q[0]=='C'?q[1]:'',on,p,'left')+c(w,on,p,'center')+c(q[0]!='C'?q[1]:'',on,p,'right')}).join('');
+  const q=SQ[S.sk-1],n=SQ.slice(0,S.sk).filter(x=>x[2]).length;$('splay').textContent=ts?'Pause':'Play all 16 calls';$('sback').disabled=S.sk<2;$('snext').disabled=S.sk>15;
+  $('snum').innerHTML=[[S.sk+' of 16','calls'],[n,n==1?'packet so far':'packets so far'],[q[3]?S.md=='b'?'Waits':'EAGAIN':'No wait',q[3]?S.md=='b'?'the program stops until it is ready':'if not ready, try again later':'this call returns at once']].map(([a,b])=>'<div><div class="big">'+a+'</div>'+b+'</div>').join('');
+  $('whys').innerHTML='<code>'+q[1]+'</code>: '+q[5]+(q[2]?'':' <b>No packet</b> is on the network.')+(q[4]?'<br>Possible error: '+q[4]+'.':'')+(q[3]?S.md=='b'?'<br>In blocking mode the program sleeps here until something happens.':q[1]=='connect()'?'<br>In non-blocking mode connect() returns EINPROGRESS at once and the handshake continues in the background.':'<br>In non-blocking mode it returns EAGAIN at once if it is not ready. The program can do other work and try again.':'')}
+/* backlog */
+const BV={brate:[50,100,200,500,1200,2000,5000,10000,20000],bacc:[1,2,5,8,20,50,100,107,200,500],blog:[8,16,32,64,128,512,1024,4096],brtt:[1,5,20,40,100,200,300]},BK=Object.keys(BV),bl=()=>{const [r,a,b,t]=BK.map((k,i)=>BV[k][S.b[i]]),syn=r*t/1e3,acc=r*a/1e3;return{r,a,b,t,syn,acc,lost:acc>b?(acc-b)/acc*100:0,at:1e3*b/r}},n1=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');
+BK.forEach((k,i)=>$(k).oninput=e=>{S.b[i]=+e.target.value;draw()});
+function dB(){const m=bl();BK.forEach((k,i)=>{$(k).value=S.b[i];const t=BV[k][S.b[i]].toLocaleString('en')+(k=='bacc'||k=='brtt'?' ms':'');$(k+'-v').textContent=t;$(k).setAttribute('aria-valuetext',t)});
+  const q=(t,v,max)=>'<div class="lab">'+t+': '+n1(v)+' waiting, space for '+max.toLocaleString('en')+'</div><div style="position:relative;height:34px;background:var(--deep);border:2px solid #fff;border-radius:4px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,Math.max(.5,v/max*100))+'%;background:'+(v>max?'var(--bad)':'var(--mark)')+'"></div></div>';
+  $('bview').innerHTML=q('SYN queue (handshake not finished)',m.syn,512)+q('Accept queue (ready, waiting for the program)',m.acc,m.b);
+  $('bnum').innerHTML=[[n1(m.acc),'want to wait in the accept queue'],[m.b.toLocaleString('en'),'places (backlog)'],[(m.at<1000?+m.at.toFixed(1):n1(m.at))+' ms','slowest accept() that still works'],[m.lost?m.lost.toFixed(1)+'%':'0%','of the connections find no place']].map(([a,b])=>'<div><div class="big">'+a+'</div>'+b+'</div>').join('');
+  $('whyb').innerHTML=m.r.toLocaleString('en')+' × '+m.a/1e3+' s = '+n1(m.acc)+' connections. '+(m.lost?'The line has only '+m.b.toLocaleString('en')+' places, so it <b>overflows</b>. The client thinks that it is connected, but it gets no answer. The proof is only on the server.':'They fit into the line, so nobody is lost.'+(m.a>=100?' But each client waits '+m.a+' ms before the server even begins.':''))+(m.syn>512?' The SYN queue is full too. A SYN flood attack fills this line.':'')}
+/* 1 request */
+const P={good:['Correct request',{host:1,crlf:1,blank:1,body:0,srv:'nginx'}],host:['Forget Host',{host:0,crlf:1,blank:1,body:0,srv:'nginx'}],lf:['Wrong line ending',{host:1,crlf:0,blank:1,body:0,srv:'apache'}],blank:['Forget the empty line',{host:1,crlf:1,blank:0,body:0,srv:'apache'}],body:['Add a body',{host:1,crlf:1,blank:1,body:1,srv:'nginx'}]};
+const reset1=()=>{clearInterval(timer);run++;shown=0;$('wire').className='wire'};
+let shown=1;
+pick('presets',Object.entries(P).map(([k,v])=>[k,v[0]]),k=>JSON.stringify(P[k][1])==JSON.stringify(S.r),k=>{S.r={...P[k][1]};reset1()});
+pick('opts',[['host','Host line'],['crlf','CRLF line endings'],['blank','Empty line'],['body','Body'],['nginx','Server: nginx'],['apache','Server: Apache']],k=>k in S.r?!!S.r[k]:S.r.srv==k,k=>{k in S.r?S.r[k]=+!S.r[k]:S.r.srv=k;reset1()});
+function result(){const r=S.r,A=r.srv=='apache';
+  if(A&&!r.crlf)return{code:'400 Bad Request',err:1,why:'Apache is strict. It wants <code>\\r\\n</code> at the end of every line and refuses a line that ends with only <code>\\n</code>. Now choose nginx and send the same request.'};
+  if(!r.blank)return{wait:A?20:60,code:A?'408 Request Timeout':'',err:1,why:(A?'The server never saw the empty line, so it thought more was coming. It waited 20 seconds, then gave up with 408.':'The server never saw the empty line, so it thought more was coming. nginx waited 60 seconds, then closed the connection without any reply.')+(r.body?' It also read <code>hello</code> as part of a header line.':'')};
+  if(!r.host)return{code:'400 Bad Request',err:1,why:'One server can hold many websites. The <code>Host</code> line says which one you want, so HTTP/1.1 requires it. Without it the server must answer 400.'};
+  return{code:'200 OK',why:(r.crlf?'The request followed all the rules, so the server sent the page.':'The line endings are wrong, but nginx forgives this mistake. Now choose Apache and send the same request. Two servers can treat the same bytes differently.')+(r.body?' The server also read the 5 body bytes. It ignored them, because a GET request does not need a body.':'')}}
+function d1(){const r=S.r,n=r.crlf?'\r\n':'\n';
+  const ls=['GET / HTTP/1.1',...(r.host?['Host: setu.local']:[]),'Connection: close',...(r.body?['Content-Length: 5']:[]),...(r.blank?['']:[])].map(x=>x+n);if(r.body)ls.push('hello');
+  $('req').innerHTML=ls.map(x=>`<div class="tape">${cells(x)}</div>`).join('');$('srvname').textContent=r.srv=='nginx'?'nginx':'Apache';
+  if(shown)reply();else{$('rep').innerHTML='<p class="empty">No request has arrived yet. Press Send request.</p>';$('why1').textContent='Press Send request to find out. Try to guess the answer first.'}}
+function reply(){const o=result();$('rep').innerHTML=(o.code?`<span class="code ${o.err?'err':''}">${o.code}</span>`:'<span class="code wait">No reply</span>')+(o.wait?`<p>after waiting ${o.wait} seconds</p>`:'')+(o.err?'':'<div class="tape">'+cells('<h1>Hello from the lab</h1>')+'</div><p class="empty">The page the server sent back</p>');$('why1').innerHTML=o.why}
+$('send').onclick=()=>{reset1();const me=run,o=result(),W=$('wire');void W.offsetWidth;W.className='wire out';$('rep').innerHTML='<p class="empty">The request is on its way.</p>';
+  const back=()=>{if(me!=run)return;if(o.code)W.className='wire back';setTimeout(()=>{if(me==run){shown=1;W.className='wire';reply()}},o.code?800:0)};
+  setTimeout(()=>{if(me!=run)return;if(!o.wait)return back();let t=0;W.className='wire';timer=setInterval(()=>{t+=o.wait/20;$('rep').innerHTML=`<span class="code wait">Waiting: ${Math.round(t)} s</span><p class="empty">The server is waiting for the empty line. Time is sped up here.</p>`;if(t>=o.wait){clearInterval(timer);back()}},120)},800)};
+
+/* 2 connections */
+pick('pages',[1,2,3].map(n=>[n,n==1?'1 page':n+' pages']),v=>+v==S.n,v=>{S.n=+v;stop2()});
+let vis=99,t2=0;const stop2=()=>{clearInterval(t2);vis=99};
+const HS=[['r','SYN','s'],['l','SYN-ACK'],['r','ACK']],BYE=[['l','FIN'],['r','FIN'],['l','ACK']],pg=i=>'page '+'abc'[i];
+function seq(keep){let o=[];for(let i=0;i<S.n;i++){if(!keep||!i)o.push(...HS);o.push(['r','GET '+pg(i)]);if(!keep||!i)o.push(['l','ACK']);o.push(['l',pg(i)],['r','ACK']);if(!keep||i==S.n-1)o.push(...BYE)}return o}
+function d2(){const c=[['Keep-alive',seq(1)],['Close',seq(0)]];
+  $('ladders').innerHTML=c.map(([t,q])=>{const v=q.slice(0,vis);return`<div><h3>${t}</h3><div class="nums"><div><div class="big">${v.filter(x=>x[2]).length}</div>${v.filter(x=>x[2]).length==1?'handshake':'handshakes'}</div><div><div class="big">${v.length}</div>segments</div></div><div class="ends"><span>Client</span><span>Server</span></div><ol class="lad">${q.map((x,i)=>`<li class="${x[0]} ${x[2]||''} ${i<vis?'':'off'}">${x[1]}</li>`).join('')}</ol></div>`}).join('');
+  const a=seq(1).length,b=seq(0).length;$('why2').innerHTML=S.n==1?'For one page, both ways are the same: one handshake and '+a+' segments. Choose 2 or 3 pages to see the difference.':`For ${S.n} pages, keep-alive needs 1 handshake and ${a} segments. Close needs ${S.n} handshakes and ${b} segments. Each extra handshake also makes the user wait for one more trip to the server and back.`}
+$('play2').onclick=()=>{clearInterval(t2);vis=0;d2();const m=seq(0).length;t2=setInterval(()=>{vis++;d2();if(vis>=m)stop2()},260)};
+
+/* 3 recv */
+const R='GET / HTTP/1.1\r\nHost: setu.local\r\n\r\n';
+const r3=()=>S.at=0;
+pick('how',[['slow','1 request, byte by byte'],['one','1 request at once'],['three','3 requests at once']],v=>v==S.how,v=>{S.how=v;r3()});
+pick('lim',[[4096,'4096'],[50,'50']],v=>+v==S.lim,v=>{S.lim=+v;r3()});
+pick('par',[['once','Reads once'],['buf','Uses a buffer']],v=>v==S.par,v=>{S.par=v;r3()});
+function parts(){const s=S.how=='three'?R+R+R:R,k=S.how=='slow'?1:S.lim,o=[];for(let i=0;i<s.length;i+=k)o.push(s.slice(i,i+k));return o}
+function d3(){const p=parts(),max=S.par=='once'?1:p.length,got=p.slice(0,S.at),b=got.join(''),full=b.split('\r\n\r\n').length-1,sent=S.how=='three'?3:1,end=S.at>=max;
+  $('n3').innerHTML=[[S.at,S.at==1?'recv() call':'recv() calls'],[b.length,b.length==1?'byte received':'bytes received'],[S.par=='buf'?full:end&&S.at?(b==R?1:0):0,'requests handled correctly'],[sent,sent>1?'requests sent':'request sent']].map(([n,t])=>`<div><div class="big">${n}</div>${t}</div>`).join('');
+  $('recvs').innerHTML=got.map((x,i)=>`<figure><div class="tape">${cells(x)}</div><figcaption>${x.length} byte${x.length>1?'s':''}</figcaption></figure>`).join('')||'<p>Nothing has been read yet.</p>';
+  $('step3').disabled=$('all3').disabled=end;
+  $('why3').innerHTML=!S.at?`The bytes are waiting. Press <b>Call recv()</b>. How many bytes do you think it will return?`:
+   S.par=='once'?(b==R?'This time one read gave exactly one request, so the program worked. That was luck. Change how the client sends and it will fail.':b.length<R.length?`The program read once and got only ${b.length} byte${b.length>1?'s':''} of a ${R.length}-byte request. It thinks the request is broken, but the rest is still arriving. Choose <b>Uses a buffer</b> to fix it.`:`One read returned ${b.length} bytes: ${full>1?full+' complete requests':'one request and part of the next'}. The program treats this as one message, so it mixes requests together or loses them. Choose <b>Uses a buffer</b> to fix it.`):
+   !end?`The buffer holds ${b.length} bytes and ${full?full+' complete request'+(full>1?'s':''):'no complete request yet'}. The program keeps the bytes and calls recv() again.`:`All ${b.length} bytes arrived in ${S.at} recv() call${S.at>1?'s':''}. The program looked for the empty line and found ${full} complete request${full>1?'s':''}. Nothing was lost.`}
+$('step3').onclick=()=>{S.at++;draw();$('recvs').scrollTop=1e6};$('all3').onclick=()=>{S.at=S.par=='once'?1:parts().length;draw();$('recvs').scrollTop=1e6};$('re3').onclick=()=>{r3();draw()};
+
+/* 4 wrong length */
+const NX='GET /b HTTP/1.1\r\nHost: setu.local\r\nConnection: close\r\n\r\n',ALL='hello'+NX;
+$('cl').oninput=e=>{S.cl=+e.target.value;draw()};
+pick('clp',[[2,'Too small: 2'],[5,'Correct: 5'],[20,'Too big: 20'],[61,'Takes it all: 61'],[70,'Waits: 70']],v=>+v==S.cl,v=>S.cl=+v);
+function d4(){const n=S.cl,body=ALL.slice(0,n),rest=ALL.slice(n),miss=Math.max(0,n-61);$('cl').value=n;$('clv').textContent=n;
+  $('t4a').textContent=`The server takes ${n} byte${n==1?'':'s'} as the body`;$('b4').innerHTML=(cells(body,i=>i>4?'x':'')+'<i class="m">?</i>'.repeat(miss))||'<i>&nbsp;</i>';
+  $('t4b').textContent=rest?'The server reads this as the next request':'Nothing is left for the next request';$('r4').innerHTML=cells(rest,i=>n<5&&i<5-n?'x':'')||'<i>&nbsp;</i>';
+  const c=(t,e,l)=>`<span class="code ${e||''}">${t}</span>`,st=rest.split('\r')[0];
+  const second=n==5?['200 OK']:n<8?['501 Not Implemented','err']:['400 Bad Request','err'];
+  $('c4').innerHTML=n>61?c('408 Request Timeout','err')+'<p>after waiting 10 seconds. The second request gets no reply.</p>':n>56?c('200 OK')+c('No second reply','wait'):`<p style="margin:0 0 4px">Replies from Apache to the first and second request</p>`+c('200 OK')+c(...second);
+  $('why4').innerHTML=n==5?'The length is correct. The body ends exactly where the next request begins, so both requests get 200.':
+   n<5?`The server took only ${n} of the 5 body bytes. The other ${5-n} stayed behind and joined the next request, which now starts with <code>${esc(rest.slice(0,5-n+3))}</code>. No such command exists, so the <b>second</b> request fails even though it was correct.`:
+   n>61?`The server wants ${n} bytes but only 61 arrived. It waits for ${miss} more that never come. After 10 seconds it gives up. The second request was taken as part of the body.`:
+   n>56?`The server took the whole useful part of the second request as body. Two requests were sent, but only one reply comes back.`:
+   `The body has 5 bytes, but the server took ${n}. The red cells belong to the second request. What is left of it makes no sense, so it fails.`}
+
+/* 5 two rules */
+const O=[['cl','Content-Length'],['ch','Chunked'],['no','Reject it']];
+pick('px',O,v=>v==S.px,v=>S.px=v);pick('bk',O,v=>v==S.bk,v=>S.bk=v);
+function d5(){const B='0\r\n\r\nX',V='GET /b HTTP/1.1',{px,bk}=S,len={cl:6,ch:5};let h='',w='';
+  const box=(t,n,x)=>`<div class="lab">${t}</div>${n?`<div class="tape">${x}</div>`:''}`,rej=t=>`<div class="lab">${t}</div><span class="code">400, request rejected</span>`;
+  if(px=='no'){h=rej('The proxy sees two rules');w='The proxy refused the request, so it never reached the server. The next user is safe.'}
+  else{const s=B.slice(0,len[px]);h=box(`The proxy passes on ${s.length} body bytes`,1,cells(s));
+    if(bk=='no'){h+=rej('The server sees two rules');w='The server refused the request and closed the connection. No bytes are left over, so the next user is safe.'}
+    else{const st=s+V,k=len[bk],left=st.slice(k),ok=left==V;
+      h+=box(`The server takes ${k} body bytes`,1,cells(st.slice(0,k),i=>i>=s.length?'x':''))+box("The next user's request, as the server reads it",1,cells(left,i=>i<s.length-k?'x':''))+`<div style="margin-top:16px"><span class="code ${ok?'':'err'}">${ok?'Both agree':'They disagree'}</span></div>`;
+      w=ok?`Both computers used the same rule, so they agree where the request ends. The next user is not affected here. But the proxy may be changed one day, and the server cannot check what the proxy does.`:
+       px=='cl'?'The proxy counted 6 bytes and passed on the <code>X</code>. The server stopped at the zero chunk, so the <code>X</code> was left over. It joined the request of <b>another user</b>, which now starts with <code>XGET</code>. A real attacker would hide a whole request there.':
+       'The proxy stopped after 5 bytes, but the server wanted 6. The server took the <code>G</code> from the request of <b>another user</b>, which now starts with <code>ET</code> and fails.'}}
+  $('v5').innerHTML=h;$('why5').innerHTML=w}
+
+/* 6 chunks */
+const C=[64,128,256,512,1024,2048,4096],ov=c=>8192/c*(c.toString(16).length+4)+5;
+$('cs').oninput=e=>{S.cs=+e.target.value;draw()};
+function d6(){const c=C[S.cs],h=c.toString(16),n=8192/c,o=ov(c);$('cs').value=S.cs;$('cs').setAttribute('aria-valuetext',c+' bytes');$('csv').textContent=c+' bytes';
+  $('n6').innerHTML=[[n,'chunks'],[o,'extra bytes'],[(o/81.92).toFixed(2)+'%','of the answer']].map(([a,b])=>`<div><div class="big">${a}</div>${b}</div>`).join('');
+  $('one6').innerHTML=cells(h+'\r\n')+`<i style="padding:0 12px">${c} bytes of data</i>`+cells('\r\n');
+  $('bars6').innerHTML=C.map((x,i)=>`<span>${x} B</span><div class="${i==S.cs?'on':''}"><s style="width:calc((100% - 60px)*${ov(x)/773})"></s>${ov(x)}</div>`).join('');
+  $('why6').innerHTML=`The size <b>${c}</b> is written as <code>${h}</code>, because chunk sizes use base 16 (hexadecimal). Each chunk needs ${h.length+4} extra bytes: ${h.length} for the size and 4 for two line endings. With ${n} chunks and 5 bytes to mark the end, that is ${n} × ${h.length+4} + 5 = <b>${o} extra bytes</b>.`}
+
+/* 7 quiz */
+const Q=[['What does accept() send on the network?',['A SYN','An ACK','Nothing'],2,'The system has already finished the handshake. accept() only picks up the connection.'],
+['Clients connect, but then nothing happens. The accept queue is full. What is the real problem?',['The program calls accept() too slowly','The cable is broken','DNS is wrong'],0,'Arrivals × time until accept() is larger than the backlog.'],
+['How does the server know that the request lines are finished?',['The client closes the window','An empty line arrives','One second passes'],1,'The empty line marks the end. Without it the server keeps waiting.'],
+['You forget the Host line in HTTP/1.1. What reply should you get?',['200 OK','400 Bad Request','408 Request Timeout'],1,'Host is required, so a server that follows the standard answers 400.'],
+['You load 3 pages with keep-alive on one connection. How many handshakes?',['1','3','9'],0,'The connection is opened once and used for all three pages.'],
+['One recv() returns 108 bytes. What do you know for sure?',['Exactly one request arrived','Three requests arrived','Only that 108 bytes arrived'],2,'recv() reports bytes, not messages. You must look inside the buffer to find complete requests.'],
+['Content-Length is smaller than the real body. What goes wrong?',['Leftover bytes damage the next request','The server waits forever','Nothing'],0,'The server stops early. The bytes left behind are read as the start of the next request.'],
+['A request has both Content-Length and chunked. What is the safest action?',['Use Content-Length','Use chunked','Reject it'],2,'Two computers may choose different rules. Rejecting leaves nothing to disagree about.']];
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(b&&!(b.dataset.q in S.a)){S.a[b.dataset.q]=+b.dataset.i;draw();document.querySelector(`[data-q="${b.dataset.q}"][data-i="${b.dataset.i}"]`).focus()}};
+$('score').onclick=e=>{if(e.target.closest('button')){S.a={};draw()}};
+function d7(){$('quiz').innerHTML=Q.map((q,k)=>{const a=S.a[k],d=k in S.a;return`<div class="q"><h3>${q[0]}</h3>${q[1].map((t,i)=>`<button data-q="${k}" data-i="${i}" class="${d&&i==q[2]?'yes':d&&i==a?'no':''}" aria-disabled="${d}">${t}${d&&i==q[2]?' (correct)':d&&i==a?' (your answer)':''}</button>`).join('')}${d?`<p>${q[3]}</p>`:''}</div>`}).join('');
+  const n=Object.keys(S.a).length,g=Q.filter((q,k)=>S.a[k]===q[2]).length;if(n==8)try{localStorage.setItem('cnnp-4A',g+'/'+n)}catch{}$('score').innerHTML=n<8?`<span style="font-size:18px">${n} of 8 answered</span>`:`You got ${g} of 8 <button style="vertical-align:middle">Try again</button>`}
+
+
+/* lab steps: [title, what to do, observation, why, action, commands, where] */
+const g=(...a)=>a.join('\\r\\n'),nc=(b,port=80)=>`printf '${b}' | nc srv01 ${port}`,HO='Host: setu.local',CC='Connection: close',KA='Connection: keep-alive',G='GET / HTTP/1.1';
+const pre1=k=>()=>{S.r={...P[k][1]};reset1();draw();$('send').click()},rx=(how,par)=>()=>{S.how=how;S.par=par;S.lim=4096;S.at=0;draw();$('all3').click()};
+const ST={
+sockets:[
+['1','Prepare the server','Press Next call until the server is ready to listen.','3 calls and <b>0 packets</b>.','socket(), bind() and listen() only prepare the server computer. Nobody on the network can see them.',()=>{stops();S.sk=3;draw()},"s = socket.socket()\ns.bind(('', 9000))\ns.listen(128)",'The same in Python'],
+['2','Connect','Go to the end of the handshake.','<b>SYN, SYN-ACK, ACK</b>. The server program has not done anything yet.','The system does the handshake. This is why a client can connect to a program that is busy or frozen.',()=>{stops();S.sk=7;draw()},'strace -f -e trace=network nc srv01 80\n# in a second window\ntcpdump -n -i eth1 tcp port 80'],
+['3','Accept','Look at the packets when the server calls accept().','<b>No packet</b> is sent.','accept() takes a finished connection out of the accept queue.',()=>{stops();S.sk=8;draw()},'conn, addr = s.accept()   # new socket for this client','The same in Python'],
+['4','Finish','Play the rest. What does recv() return when the client has finished?','<b>0 bytes</b>. This is not an error.','The FIN of the client means "I send nothing more". In the picture there are 7 packets for 16 calls. A real capture also shows some small ACK packets.',()=>{stops();S.sk=14;draw()},'data = conn.recv(4096)\nif not data:          # 0 bytes: the client has finished\n    conn.close()','The same in Python'],
+['5','Do not wait','Choose non-blocking and look at accept().','If nobody is waiting, it returns <b>EAGAIN</b> at once.','One program can now look after many connections and never sleeps in one of them. Session 7 uses this idea.',()=>{stops();S.md='n';S.sk=8;draw()},'s.setblocking(False)','The same in Python']],
+backlog:[
+['1','A healthy server','1,200 connections each second, accept() after 8 ms, backlog 128.','<b>9.6</b> connections wait. Nobody is lost.','1,200 × 0.008 s = 9.6. There are 128 places.',()=>{S.b=[4,3,4,3];draw()},"ss -ltn      # Recv-Q: waiting now, Send-Q: places"],
+['2','A slow program','The program needs 200 ms before it calls accept() again.','240 want to wait, 128 places. <b>46.7%</b> find no place.','(240 − 128) ÷ 240 = 46.7%. The client sees a connection that hangs, not a clear error.',()=>{S.b=[4,8,4,3];draw()},'nstat -az TcpExtListenOverflows TcpExtListenDrops'],
+['3','Find the limit','How slow may accept() be with 128 places?','<b>106.7 ms</b>.','128 ÷ 1,200 = 0.1067 s. At 107 ms the line is just too short.',()=>{S.b=[4,7,4,3];draw()},'python3 -c "print(128 / 1200)"'],
+['4','Make the line longer','Keep 200 ms and raise the backlog to 512.','Nobody is lost, but every client <b>waits 200 ms</b>.','A longer line helps during a short rush. If the program is always slow, repair the program.',()=>{S.b=[4,8,5,3];draw()},'sysctl net.core.somaxconn      # the system limit for the backlog\nsysctl -w net.core.somaxconn=1024'],
+['5','The other line','Set the round trip time to 200 ms and look at the SYN queue.','<b>240</b> handshakes are not finished.','1,200 × 0.2 s = 240. This line depends on the round trip time and not on your program.',()=>{S.b=[4,3,4,5];draw()},'ss -tn state syn-recv | wc -l']],
+request:[
+['1','Send a correct request','Type the three lines, then press Enter once more for the empty line.','<b>200 OK</b> and the page.','The line endings, the Host line and the empty line are all correct.',pre1('good'),'nc -C srv01 80\n'+[G,HO,CC].join('\n')+'\n(press Enter on an empty line)'],
+['2a','Leave out Host','Send the same request without the Host line.','<b>400 Bad Request</b> on nginx and Apache.','One server can hold many websites. HTTP/1.1 requires Host so that the server knows which one you want.',pre1('host'),nc(g(G,CC,'',''))],
+['2b','Use LF instead of CRLF','End each line with only <code>\\n</code>.','<b>400</b> on Apache, but <b>200</b> on nginx.','The standard allows a server to accept a single LF. nginx accepts it and Apache does not. Always send CRLF, because you do not know which server will read it.',pre1('lf'),'# Apache\n'+nc([G,HO,CC,'',''].join('\\n'),8080)+'\n# nginx\n'+nc([G,HO,CC,'',''].join('\\n'))],
+['2c','Leave out the empty line','Stop after the Host line and wait.','Apache waits 20 seconds, then sends <b>408 Request Timeout</b>. nginx waits 60 seconds and closes with <b>no reply</b>.','This is not a spelling mistake. The server thinks more lines are coming, so only a timeout can end the wait.',pre1('blank'),nc(g(G,HO,''),8080)],
+['2d','Send GET with a body','Add <code>Content-Length: 5</code> and the body <code>hello</code>.','<b>200 OK</b>. The body is ignored.','Content-Length tells the server exactly how many extra bytes to read, so it does not get confused.',pre1('body'),nc(g(G,HO,CC,'Content-Length: 5','','hello'))]],
+connections:[
+['3','Two requests with keep-alive','Send two requests on one connection and count the messages.','Both get 200. <b>1 handshake, 13 segments</b>.','The connection stays open after the first reply, so the second request can use it at once.',()=>{S.n=2;stop2();draw();$('play2').click()},"# on srv01\ntcpdump -n -i eth1 tcp port 80\n# on dev01\nR='"+g(G,HO,KA,'','')+"'\n(printf \"$R\"; sleep .5; printf \"$R\"; sleep .5) | nc -N srv01 80"],
+['4','Two requests with close','Send the same two requests, but close after each one.','Both get 200. <b>2 handshakes, 20 to 22 segments</b>.','The server closes the connection after each reply. The second request must open a new one with SYN, SYN-ACK and ACK.',()=>{S.n=2;stop2();draw();$('play2').click()},'# on srv01\ntcpdump -n -i eth1 tcp port 80\n# on dev01\n'+nc(g('GET /a HTTP/1.1',HO,CC,'',''))+'\n'+nc(g('GET /b HTTP/1.1',HO,CC,'',''))+"\n# each line with 'Flags [S],' is one handshake"]],
+recv:[
+['1','Send one byte at a time','The client waits a moment after every byte. Capture at the server.','<b>36 data segments</b>, each carrying 1 byte.','TCP_NODELAY tells TCP to send each small piece at once, without joining it to the next one.',rx('slow','buf'),"import socket, time\ns = socket.create_connection(('srv01', 9000)); s.setsockopt(6, socket.TCP_NODELAY, 1)\nfor b in b'"+g(G,HO,'','')+"': s.sendall(bytes([b])); time.sleep(0.02)\ns.shutdown(socket.SHUT_WR)\nprint(s.recv(4096))",'The five-line client in Python'],
+['2','Log the length of every recv()','Print the length each time recv() returns.','<b>1, 1, 1 … (36 times)</b>. Then 0, because the client finished.','The server reads faster than the client sends, so it finds only one new byte each time.',rx('slow','buf'),'strace -f -e trace=recvfrom python3 recv_server.py'],
+['3','Send three requests with no delay','Send all 108 bytes and look at the lengths again.','Usually one value: <b>108</b>. With three separate sends, 28 of 30 runs gave 108, one gave 36, 72 and one gave 36, 36, 36.','All the bytes had arrived before the server read them. recv() gives everything that is waiting, up to its limit.',rx('three','buf'),"request = b'"+g(G,HO,'','')+"'\ns.sendall(request * 3)",'The change in the Python client'],
+['4','Why one recv() is wrong in both directions','Switch the server program to "Reads once" and try both senders.','<b>Too little:</b> 1 byte of a 36-byte request. <b>Too much:</b> 3 requests in one read.','A program that reads once rejects a good request in the first case and loses two requests in the second. It must keep the bytes in a buffer and take out a request only when it is complete.',rx('three','once'),"buf = b''\nwhile data := conn.recv(4096):\n    buf += data\n    while b'\\r\\n\\r\\n' in buf:\n        request, buf = buf.split(b'\\r\\n\\r\\n', 1)\n        handle(request)",'The correct loop in Python']],
+length:[
+['1','Declared length below the real body','In the course tool, set the declared length to 20 for a 47-byte body. Here, use 2 for the 5-byte body.','The course tool says the parser will "treat the surplus as the NEXT request". On Apache: <b>200, then 501</b>.','<b>Surplus bytes.</b> The server stops too early. The leftover <code>llo</code> joins the next request and turns GET into lloGET.',()=>{S.cl=2;draw()},nc(g(G,HO,'Content-Length: 2','','hello'+G,HO,CC,'',''),8080)],
+['2','Declared length above the real body','In the course tool, set the declared length to 80. Here, use 70.','The course tool says the parser will "block waiting for bytes that never arrive". On Apache: <b>408 after 10 seconds</b>.','<b>A hang.</b> The server is still owed bytes, so it waits until a timeout.',()=>{S.cl=70;draw()},nc(g(G,HO,CC,'Content-Length: 50','','hello'),8080)]],
+'two-rules':[
+['3','Send both length rules','In the course tool, tick "send BOTH". Here, let the proxy and the server use different rules.','The course tool shows <b>AMBIGUOUS</b> and warns about request smuggling. nginx answers <b>400</b>. Apache uses chunked, answers 200 and closes the connection.','<b>Rejecting is safer than choosing.</b> Choosing is safe only if every computer on the path makes the same choice, and you cannot check that. Rejecting leaves no extra bytes to disagree about.',()=>{S.px='cl';S.bk='ch';draw()},nc(g(G,HO,'Content-Length: 6','Transfer-Encoding: chunked','','0','','X'))]],
+chunks:[
+['4','Change the chunk size from 64 B to 4096 B','Use an 8192-byte body and write down the extra bytes for each size.','<b>773, 389, 229, 117, 61, 33 and 21 bytes</b> for 64, 128, 256, 512, 1024, 2048 and 4096.','<b>The curve falls quickly, then becomes flat.</b> Each chunk costs nearly the same, 6 to 8 bytes. Twice the chunk size means half the chunks, so about half the extra bytes. From 64 to 512 you save 656 bytes. From 512 to 4096 you save only 96.',()=>{let i=0;clearInterval(t6);S.cs=0;draw();t6=setInterval(()=>{if(++i>6)return clearInterval(t6);S.cs=i;draw()},700)},'for size in 64, 128, 256, 512, 1024, 2048, 4096:\n    chunks = 8192 // size\n    print(size, chunks * (len(format(size, "x")) + 4) + 5)','A short Python check']]};
+let t6=0;
+for(const k in ST){$('st-'+k).innerHTML=ST[k].map((x,i)=>`<div class="st"><b>${x[0]}</b><div><h3>${x[1]}</h3><p>${x[2]}</p><button class="go" data-i="${i}">Show this step</button></div><dl><dt>Observation</dt><dd>${x[3]}</dd><dt>Why</dt><dd>${x[4]}</dd></dl><details><summary>${x[7]||'Terminal commands'}</summary><pre>${esc(x[6])}</pre></details></div>`).join('');
+  $('st-'+k).onclick=e=>{const b=e.target.closest('button');if(!b)return;$('s-'+k).querySelector('.stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});ST[k][b.dataset.i][5]()}}
+$('cs').addEventListener('input',()=>clearInterval(t6));
+
+/* observations */
+const OB=[['Packets for socket(), bind() and listen()','0','','These calls only prepare the server computer.','sockets'],
+['Packets for accept()','0','The handshake is already finished','accept() picks up a connection that the system has completed.','sockets'],
+['Backlog 128, 1,200 connections each second','Overflows above 106.7 ms','At 200 ms, 46.7% find no place','Waiting connections = arrivals × time until accept().','backlog'],
+['Request without Host','400 Bad Request','Python\'s simple test server does not check and answered 200.','HTTP/1.1 requires Host, because one address can serve many websites.','request'],
+['Bare LF instead of CRLF','nginx 200, Apache 400','','The standard lets a server accept a single LF. nginx is relaxed and Apache is strict. This difference is a risk when two such servers work together.','request'],
+['Two requests, keep-alive: handshakes','1','13 TCP segments in total','The connection stays open, so the second request uses it again.','connections'],
+['Two requests, close: handshakes','2','20 to 22 TCP segments in total','Each reply closes the connection, so the next request needs a new handshake.','connections'],
+['recv() lengths, byte-at-a-time sender','1, 1, 1 … (36 times)','The request is 36 bytes long.','Each byte arrives alone and is read before the next one is sent. One read is less than one request.','recv'],
+['recv() lengths, three requests at once','108','Sometimes 36, 72 or 36, 36, 36 when the client uses three separate sends','TCP keeps the order of bytes but not the borders between messages. One read can hold several requests.','recv'],
+['Chunk overhead at 64 B / 1024 B / 4096 B','773 B / 61 B / 21 B','9.44% / 0.74% / 0.26% of an 8192-byte body','Each chunk costs about the same, 6 to 8 bytes. Fewer chunks mean less overhead, so it falls as 1 ÷ chunk size.','chunks']];
+$('obs').innerHTML=OB.map(o=>`<tr><td data-l="Experiment">${o[0]}</td><td data-l="Observed">${o[1]}${o[2]?`<small>${o[2]}</small>`:''}</td><td data-l="Why">${o[3]} <a href="#${o[4]}">See it</a></td></tr>`).join('');
+$('copyobs').onclick=async()=>{const t='Experiment\tObserved\tWhy\n'+OB.map(o=>[o[0],o[1]+(o[2]?' ('+o[2].replace(/\.$/,'')+')':''),o[3]].join('\t')).join('\n');try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied. Paste it into Word, Docs or a spreadsheet.'}catch{$('copied').textContent='Copying is blocked here. Select the table and copy it instead.'}};
+
+function draw(){marks.forEach(f=>f());dS();dB();d1();d2();d3();d4();d5();d6();d7()}
+const cur=()=>Math.max(0,L.findIndex(l=>'#'+l[0]==location.hash));
+$('nav').innerHTML=L.map(l=>`<a href="#${l[0]}">${l[1]}</a>`).join('');
+function show(){const k=cur();L.forEach((l,i)=>{$('s-'+l[0]).hidden=i!=k;const a=$('nav').children[i];i==k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});const a=$('nav').children[k];$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-60;$('prev').style.visibility=k?'visible':'hidden';$('next').textContent=k==L.length-1?'Start again':'Next: '+L[k+1][1]}
+addEventListener('hashchange',()=>{stops();show();scrollTo(0,0)});
+$('next').onclick=()=>location.hash=L[(cur()+1)%L.length][0];$('prev').onclick=()=>location.hash=L[cur()-1][0];
+const start=d=>{if(d&&d.r)S={...S,...d};draw();show()},H=window.claude?.hot;H?.snapshot?.(()=>S);start(H?.data);H?.ready?.(d=>{if(d)start(d)});
+}
+</script><script>if(window.name==='labview')document.getElementById('home').hidden=true</script>
+</body></html>

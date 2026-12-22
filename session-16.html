@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Session 16: Convergence budget, NAT, and overlay MTU</title>
+<meta name="claude:search" content="Interactive simulator for a computer networks lab: Convergence budget, NAT, and overlay MTU. Learners move sliders, press Show this step for each lab step, read what happened and why, then check a filled results table and a short quiz. White charts and diagrams sit on a cobalt blue stage. Also known as a virtual networking lab.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rubik:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1030);--ink:light-dark(#111a44,#eef1ff);--soft:light-dark(#4a5377,#b4bde6);--line:light-dark(#cfd6f3,#2d3878);--stage:light-dark(#2340d9,#1c33b4);--deep:light-dark(#182ea8,#12227f);--tink:#111a44;--mark:#ffd23f;--bad:#ff5a36;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:24px max(5vw,16px)}.in{max-width:1160px;margin:auto}
+h1{font-size:22px;font-weight:600;margin:0}h2{font-size:clamp(28px,4.6vw,44px);line-height:1.08;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h3{font-size:19px;font-weight:600;margin:0 0 6px}p{margin:0 0 10px;max-width:68ch}
+.top{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:12px}.top span{color:var(--soft)}.top a{color:var(--ink);margin-left:auto;padding:8px 0}.top a+a{margin-left:0}
+nav{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}
+nav a{flex:none;padding:10px 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500;border:1px solid var(--line)}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{background:var(--stage);color:#fff}.stage a{color:#fff}
+button,select,input{font:inherit}button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #ffffff80;background:transparent;color:#fff;cursor:pointer;font-weight:500;font-size:16px}
+button:hover{background:#ffffff1f}button[aria-pressed=true]{background:#fff;color:var(--tink);border-color:#fff}
+button.go{background:var(--mark);color:var(--tink);border-color:var(--mark);font-weight:600;padding-inline:22px}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}.plain :focus-visible,nav :focus-visible,.top :focus-visible{outline-color:#2340d9}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px 26px;margin-bottom:18px;align-items:start}
+.ctl>div>b{display:block;font-weight:500;font-size:15px;margin-bottom:6px}.ctl b i{font-style:normal;font-weight:600;font-size:19px;margin-left:4px}
+.ctl .w{grid-column:1/-1}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--mark);height:36px;margin:0;display:block}
+input[type=text]{width:100%;min-height:44px;border:0;border-radius:6px;padding:8px 12px;font:700 16px var(--mono);background:#fff;color:var(--tink)}
+.play{margin-bottom:16px}
+.nums{display:flex;flex-wrap:wrap;gap:12px 34px;margin:16px 0 0}.nums div{font-size:15px;max-width:230px}.nums b{display:block;font-size:clamp(25px,3.4vw,36px);font-weight:600;line-height:1.12;overflow-wrap:anywhere}
+.nums .bad b{color:#1d0700;background:var(--bad);border-radius:5px;padding:0 8px;margin-left:-8px;width:fit-content}.nums .ok b{color:var(--mark)}
+.paper{background:#fff;color:var(--tink);border-radius:6px;padding:14px;margin:0 0 14px;overflow-x:auto}.paper svg{display:block;width:100%}.paper h4,.pc h4{margin:0 0 8px;font-size:16px;font-weight:600}
+.pc{background:var(--deep);border-radius:10px;padding:14px 16px;margin-bottom:14px}.pc p:last-child{margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}.cols>*{margin-bottom:0}.cols{margin-bottom:14px}
+.key2{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-bottom:6px}.key2 i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:fixed;pointer-events:none;background:var(--tink);color:#fff;font-size:14px;padding:6px 10px;border-radius:6px;z-index:9;line-height:1.4}
+.strip{display:flex;gap:2px;min-width:300px}.strip>div{overflow:hidden;color:#fff;font-size:14px;text-align:center;padding:10px 2px;min-width:4px;white-space:nowrap;border-radius:3px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:10px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.bars{display:grid;grid-template-columns:minmax(84px,auto) 1fr;gap:7px 12px;align-items:center;font-size:15px}.bars>div{display:flex;align-items:center;gap:8px;white-space:nowrap}.bars s{display:block;height:24px;background:#ffffff80;min-width:2px;flex:none;border-radius:0 4px 4px 0}
+.bars .hi s{background:var(--mark)}.bars .hi{font-weight:600}.bars .bad s{background:var(--bad)}.paper .bars s{background:#2340d9}.paper .bars .hi s{background:#e4572e}.bars>span{max-width:190px;line-height:1.25}
+.bits{display:flex;flex-wrap:wrap;gap:3px 0;font:700 15px/1 var(--mono)}.bits i{font-style:normal;width:17px;height:28px;display:grid;place-items:center;border-right:1px solid #dfe4f8;background:#fff;color:var(--tink)}
+.bits .h{background:var(--mark)}.bits .x{background:var(--bad)}.bits .d{opacity:.3}.bits .g{margin-right:7px}
+.tag{display:inline-block;font-weight:600;font-size:clamp(19px,2.4vw,25px);line-height:1.2;padding:7px 13px;border-radius:6px;background:#fff;color:var(--tink);margin:0 8px 8px 0}.tag.bad{background:var(--bad);color:#1d0700}.tag.hi{background:var(--mark)}
+.term{background:#0b1030;color:#dfe6ff;border-radius:8px;padding:12px 14px;font:500 14px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}.term b{color:var(--mark)}
+.grid{display:grid;gap:3px}.grid i{font-style:normal;min-height:34px;display:grid;place-items:center;background:#ffffff26;border-radius:3px;font-size:13px}.grid .a{background:#fff;color:var(--tink)}.grid .h{background:var(--mark);color:var(--tink)}.grid .x{background:var(--bad);color:#1d0700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,3vw,40px);align-items:start}.key{border-top:3px solid var(--ink);padding-top:12px}
+.part{font-size:16px;color:var(--soft);margin:0 0 6px}
+.steps h2{font-size:clamp(25px,3.4vw,32px)}
+.st{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1.15fr);gap:8px 22px;padding:22px 0;border-top:1px solid var(--line)}
+.st>b{font-size:26px;line-height:1.1;white-space:nowrap;font-weight:600}.st h3{margin-bottom:8px}.st dl{margin:0}.st dt{font-weight:600;font-size:15px}.st dd{margin:0 0 10px;max-width:62ch}
+details{grid-column:2/-1}summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+pre{overflow-x:auto;margin:0 0 8px;background:var(--stage);color:#fff;padding:14px;border-radius:8px;font:500 14px/1.6 var(--mono)}
+.plain button{color:var(--ink);border-color:var(--soft)}.plain button:hover{background:var(--line)}.plain button.go{color:var(--tink);border-color:var(--mark)}.plain button.go:hover{background:var(--mark)}
+.nx{display:flex;justify-content:space-between;gap:10px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px}th{text-align:left;font-weight:600;padding:8px 14px 8px 0;border-bottom:2px solid currentColor;vertical-align:bottom}td{vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+.mini{width:auto;font-size:15px;margin:4px 0}.mini td,.mini th{padding:4px 16px 4px 0}
+.paper tr.h td{background:var(--mark)}.paper td:first-child,.paper th:first-child{padding-left:6px}tr.f td{opacity:.35}
+.res{margin-bottom:34px}.res td:nth-child(2){font-weight:600}.veil td:not(:first-child)>*{visibility:hidden}.veil{cursor:pointer}.veil td:nth-child(2)::before{content:"Tap to show";font-weight:400;text-decoration:underline}.veil td:nth-child(2)>*{display:none}
+.q{margin-bottom:26px}.q button{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400}.q button.yes{background:#fff;color:var(--tink)}.q button.no{background:var(--bad);color:#1d0700;border-color:var(--bad)}.q p{margin-top:8px}
+code{font:500 .92em var(--mono);overflow-wrap:anywhere}
+@media(max-width:640px){.two{grid-template-columns:1fr}.st{grid-template-columns:44px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:21px}.res thead{display:none}.res tr{display:block;padding:12px 0;border-bottom:1px solid #ffffff50}.res td{display:block;border:0;padding:3px 0}.res td:first-child{font-weight:600}.res td:not(:first-child)::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}.res .veil td:nth-child(2)::before{content:"Tap to show"}.res .veil td:nth-child(n+3){display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.aim{max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px}.st dt.df{display:inline-block;background:var(--mark);color:#111a44;padding:1px 8px;border-radius:4px;margin-bottom:3px}
+</style></head><body>
+<script>
+const META={"n":16,"id":"8B","co":"CO3","t":"Convergence budget, NAT, and overlay MTU","d":"Measure routing convergence time, configure Network Address Translation (NAT), analyze overlay MTU constraints, and diagnose faults that can produce similar connectivity symptoms."};
+/* Shared engine for the CNNP lab simulators. Each lab calls LAB({...}) once.
+   A part has: state s, controls c, view(s) -> HTML, nums(s), say(s), steps. */
+const $=i=>document.getElementById(i),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=(x,d=0)=>x===Infinity?'∞':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const range=(a,b,s=1)=>{const o=[];for(let i=a;i<=b+1e-9;i+=s)o.push(+i.toFixed(6));return o};
+const COL={L1:'#66768a',L2:'#9a6200',L3:'#1c6ea8',L4:'#0c7d5c',L7:'#6b41a6',a:'#2340d9',b:'#e4572e',c:'#0c8f6a',d:'#b0189a',g:'#8a93b5'};
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* ---- controls ---- */
+const R=(k,l,min,max,step,f)=>({y:'r',k,l,min,max,step,f}),         // slider
+ V=(k,l,v,f)=>({y:'v',k,l,v,f}),                                    // slider over a list of values
+ O=(k,l,o,w)=>({y:'o',k,l,o,w}),                                    // choose one
+ T=(k,l)=>({y:'t',k,l}),                                            // on / off
+ X=(k,l)=>({y:'x',k,l});                                            // text
+/* ---- drawing helpers, all return HTML ---- */
+const paper=(h,t)=>`<div class="paper">${t?`<h4>${t}</h4>`:''}${h}</div>`,pc=(t,h)=>`<div class="pc">${t?`<h3>${t}</h3>`:''}${h}</div>`,
+ cols=(...a)=>`<div class="cols">${a.join('')}</div>`,tag=(t,c)=>`<span class="tag ${c||''}">${t}</span>`,term=t=>`<div class="term">${t}</div>`,
+ mini=(h,r)=>`<div class="scroll"><table class="mini"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`,
+ tbl=(h,r,c)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map((a,i)=>`<tr class="${c?c(i):''}">${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`,
+ strip=p=>{const t=p.reduce((a,x)=>a+x[1],0);return`<div class="strip">${p.map(x=>`<div style="flex:${x[1]} 1 0;background:${COL[x[2]]||x[2]}">${x[1]/t>.09?E(x[0]):'&nbsp;'}</div>`).join('')}</div><div class="leg">${p.map(x=>`<span><i style="background:${COL[x[2]]||x[2]}"></i>${E(x[0])}: ${N(x[1],x[1]%1?1:0)}${x[3]||' B'}</span>`).join('')}</div>`},
+ bars=(r,o={})=>{const m=o.max||Math.max(...r.map(x=>x[1]),1e-12),w=v=>o.log?Math.max(0,Math.log10(Math.max(v,o.min||1)/(o.min||1))/Math.log10(m/(o.min||1))):v/m;return`<div class="bars">${r.map(x=>`<span>${x[0]}</span><div class="${x[3]||''}"><s style="width:calc((100% - ${o.pad||110}px)*${Math.min(1,w(x[1])).toFixed(4)})"></s>${x[2]}</div>`).join('')}</div>`},
+ bits=(s,f=()=>'',g=0)=>`<div class="bits">${[...s].map((c,i)=>`<i class="${f(i,c)} ${g&&(i+1)%g==0?'g':''}">${E(c)}</i>`).join('')}</div>`;
+let PL=[],SW=800;
+function plot(o){ // o: x:[a,b,log] y:[a,b,log] s:[{n,c,f|p,dash}] m:[{x,y,l}] vl hl xl yl fx fy
+  const W=Math.max(300,Math.min(1130,SW)-30),H=o.h||Math.max(230,Math.min(340,W*.42)),L=62,B=44,Tp=14,Rt=16,pw=W-L-Rt,ph=H-B-Tp,lg=Math.log10;
+  const ax=(a,l)=>v=>a[2]?(lg(Math.max(v,a[0]/1e3))-lg(a[0]))/(lg(a[1])-lg(a[0])):(v-a[0])/(a[1]-a[0]),fx=ax(o.x),fy=ax(o.y),cl=v=>Math.max(0,Math.min(1,v)),px=v=>L+pw*cl(fx(v)),py=v=>Tp+ph*(1-cl(fy(v)));
+  const inv=t=>o.x[2]?10**(lg(o.x[0])+t*(lg(o.x[1])-lg(o.x[0]))):o.x[0]+t*(o.x[1]-o.x[0]);
+  const tk=a=>{if(a[2]){const r=[];for(let e=Math.ceil(lg(a[0])-1e-9);e<=lg(a[1])+1e-9;e++)r.push(10**e);return r.length>8?r.filter((_,i)=>i%2==0):r}const s=(a[1]-a[0])/5,p=10**Math.floor(lg(s)),q=[1,2,2.5,5,10].find(k=>k*p>=s)*p,r=[];for(let v=Math.ceil(a[0]/q)*q;v<=a[1]+q*1e-6;v+=q)r.push(+v.toPrecision(10));return r};
+  const sh=v=>{const a=Math.abs(v);return a>=1e9?+(v/1e9).toPrecision(3)+'G':a>=1e6?+(v/1e6).toPrecision(3)+'M':a>=1e4?+(v/1e3).toPrecision(3)+'k':a&&a<1e-3?v.toExponential(0):String(+v.toPrecision(4))},FX=o.fx||sh,FY=o.fy||sh;
+  const id=PL.push({o,L,pw,inv,px,FX,FY,W,Tp,ph})-1;
+  const path=s=>{let p=s.p;if(!p){p=[];for(let i=0;i<=220;i++){const x=inv(i/220);p.push([x,s.f(x)])}}return p.filter(a=>isFinite(a[1])).map((a,i)=>(i?'L':'M')+px(a[0]).toFixed(1)+' '+py(a[1]).toFixed(1)).join('')};
+  const HL='stroke="#fff" stroke-width="4" paint-order="stroke"',tx=(x,y,t,a='middle',e='')=>`<text x="${x}" y="${y}" text-anchor="${a}" ${e}>${E(t)}</text>`;
+  return paper(`${o.s.length>1?`<div class="key2">${o.s.map(s=>`<span><i style="background:${s.c||COL.a}"></i>${E(s.n)}</span>`).join('')}</div>`:''}<svg data-p="${id}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-size="13" fill="#4a5377" role="img" aria-label="${E((o.t||'Chart')+': '+(o.yl||'')+' against '+(o.xl||''))}">
+${tk(o.y).map(v=>`<path d="M${L} ${py(v)}H${W-Rt}" stroke="#e3e7f7"/>${tx(L-8,py(v)+4,FY(v),'end')}`).join('')}${tk(o.x).map(v=>tx(px(v),H-B+18,FX(v))).join('')}
+<path d="M${L} ${Tp+ph}H${W-Rt}" stroke="#8a93b5"/>${tx(Math.min(L+pw/2,W-6-Math.min(W-12,(o.xl||'').length*6.6)/2),H-6,o.xl||'','middle',(o.xl||'').length*6.6>W-12?`font-size="${((W-12)/(o.xl.length*.51)).toFixed(1)}"`:'')}
+${o.s.map(s=>`<path d="${path(s)}" fill="none" stroke="${s.c||COL.a}" stroke-width="2.2" stroke-linejoin="round" ${s.dash?'stroke-dasharray="7 5"':''}/>`).join('')}
+${(o.hl||[]).map(h=>`<path d="M${L} ${py(h.y)}H${W-Rt}" stroke="#8a93b5" stroke-dasharray="5 4"/>${tx(h.left?L+6:W-Rt-4,py(h.y)-6,h.l,h.left?'start':'end',HL)}`).join('')}
+${(o.vl||[]).map(h=>`<path d="M${px(h.x)} ${Tp}V${Tp+ph}" stroke="#8a93b5" stroke-dasharray="5 4"/>${tx(px(h.x)+(fx(h.x)>.55?-6:6),Tp+(h.dy||14),h.l,fx(h.x)>.55?'end':'start',HL)}`).join('')}
+${(o.m||[]).map(m=>{const X=px(m.x),Y=py(m.y),r=fx(m.x)>.6;return`<circle cx="${X}" cy="${Y}" r="7" fill="#ffd23f" stroke="#111a44" stroke-width="2"/>${m.l?tx(X+(r?-12:12),Math.max(Tp+14,Y-10),m.l,r?'end':'start','font-weight="600" font-size="14" fill="#111a44" stroke="#fff" stroke-width="4" paint-order="stroke"'):''}`}).join('')}
+<path class="cur" stroke="#111a44" stroke-width="1"/></svg>`,o.yl)}
+function lad(names,ms,upto=99){ // ms: {a,b,t,c,x}  a,b = column numbers, x = lost before arriving, t2 = small note
+  const W=Math.max(320,Math.min(900,SW)-30),n=names.length,x=i=>n==1?W/2:60+(W-120)*i/(n-1),rh=38,H=40+ms.length*rh+8;
+  return paper(`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-size="14" fill="#111a44" style="max-width:${W}px;margin:auto">${names.map((m,i)=>`<text x="${x(i)}" y="16" text-anchor="middle" font-weight="600">${E(m)}</text><path d="M${x(i)} 26V${H}" stroke="#8a93b5" stroke-width="2"/>`).join('')}
+${ms.map((m,i)=>{if(i>=upto)return'';const y=44+i*rh+14,c=m.x?'#c93a17':m.c||'#2340d9',a=x(m.a),b=m.x?(a+x(m.b))/2:x(m.b),d=b>a?-1:1;if(m.a===m.b)return`<text x="${W/2}" y="${y}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" fill="#4a5377">${E(m.t)}</text>`;return`<path d="M${a} ${y}H${b}" stroke="${c}" stroke-width="${i==upto-1?4:2.2}"/><path d="M${b} ${y}l${d*10} -6v12z" fill="${c}"/>${m.x?`<text x="${b-d*12}" y="${y+7}" text-anchor="middle" font-size="22" font-weight="600" fill="${c}">×</text>`:''}<text x="${(a+x(m.b))/2}" y="${y-7}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke">${E(m.t)}</text>`}).join('')}</svg>`)}
+function net(nodes,links,h=260,o={}){ // nodes {id:[x%,y%,label,tone,small]} links [{a,b,l,t,x}] tone hi bad off
+  const W=Math.max(320,Math.min(o.w||900,SW)-30),X=n=>50+(W-100)*nodes[n][0]/100,Y=n=>32+(h-64)*nodes[n][1]/100,f={hi:'#ffd23f',bad:'#ff5a36',off:'#e3e7f7'},ls={hi:'#e4572e',bad:'#c93a17',off:'#ccd3ec',ok:'#0c8f6a'};
+  return paper(`<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" font-size="14" fill="#111a44" style="max-width:${W}px;margin:auto">${links.map(l=>{const a=[X(l.a),Y(l.a)],b=[X(l.b),Y(l.b)],k=l.at||.5,m=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];return`<path d="M${a}L${b}" stroke="${ls[l.t]||'#8a93b5'}" stroke-width="${l.t=='hi'?5:2.5}" ${l.t=='off'||l.x?'stroke-dasharray="6 5"':''}/>${l.x?`<text x="${m[0]}" y="${m[1]+8}" text-anchor="middle" font-size="26" font-weight="600" fill="#c93a17">×</text>`:''}${l.l!=null?`<text x="${m[0]}" y="${m[1]+(l.x?-12:-7)}" text-anchor="middle" stroke="#fff" stroke-width="6" paint-order="stroke" font-weight="600">${E(l.l)}</text>`:''}`}).join('')}
+${Object.values(nodes).map(n=>{const x=50+(W-100)*n[0]/100,y=32+(h-64)*n[1]/100,w=Math.max(52,n[2].length*8.6+16);return`<rect x="${x-w/2}" y="${y-17}" width="${w}" height="34" rx="7" fill="${f[n[3]]||'#2340d9'}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-weight="600" fill="${f[n[3]]?'#111a44':'#fff'}">${E(n[2])}</text>${n[4]!=null?`<text x="${x}" y="${y+33>h-2?y-23:y+33}" text-anchor="middle" font-size="13" stroke="#fff" stroke-width="4" paint-order="stroke">${E(n[4])}</text>`:''}`}).join('')}</svg>`)}
+/* ---- fault finding game: used by every Fault Bank lab ----
+   faults {id:{n,sym,fix,why}}   tests [{id,n,cmd,out:{fault:text,_:text}}] */
+function FAULT(d){const ids=Object.keys(d.faults),out=(t,f)=>t.out[f]??t.out._,F=f=>d.faults[f];
+  const left=s=>ids.filter(i=>s.log.every(l=>out(d.tests[l.t],i)===out(d.tests[l.t],s.f)));
+  const p={...d,s:{f:d.first||ids[0],hy:'',log:[],end:''},c:[],
+  act:{new:s=>{let n;do n=ids[Math.floor(Math.random()*ids.length)];while(ids.length>1&&n===s.f);s.f=n;s.hy='';s.log=[];s.end=''},hy:(s,v)=>{s.hy=v},test:(s,v)=>{s.log=[...s.log,{t:+v,h:s.hy}];s.hy=''},end:(s,v)=>{s.end=v},again:s=>{s.hy='';s.log=[];s.end=''}},
+  view:s=>{const L=left(s),last=s.log[s.log.length-1];
+    return`<div class="row play"><button class="go" data-a="new">Break something at random</button><button data-a="again">Clear the log</button></div>`+
+    pc('The user says',`<p style="font-size:19px">${F(s.f).sym}</p>`)+
+    (s.end?pc('',tag(s.end===s.f?'Correct':'Not this one',s.end===s.f?'hi':'bad')+(s.end===s.f?`<h3>${F(s.f).n}</h3><p>${F(s.f).why}</p><p><b>Fix:</b> ${F(s.f).fix}</p><p><b>Check:</b> run the same tests again and compare them with your healthy baseline.</p>`:`<p>${L.includes(s.end)?'Your tests do not prove this yet. Another fault still fits everything you have seen.':'Look at the log. One of your tests already ruled this out.'}</p><button data-a="end" data-v="">Keep looking</button>`)):
+    `<div class="cols">${pc('1. What do you suspect?',`<p>Choose your guess <b>before</b> you test.</p><div class="row">${ids.map(i=>`<button data-a="hy" data-v="${i}" aria-pressed="${s.hy===i}">${F(i).n}</button>`).join('')}</div>`)}${pc('2. Run a test',`<p>${s.hy?'Now pick one test.':'The tests unlock when you have written down a guess.'}</p><div class="row">${d.tests.map((t,i)=>`<button data-a="test" data-v="${i}" ${!s.hy||s.log.some(l=>l.t===i)?'disabled':''}>${t.n}</button>`).join('')}</div>`)}</div>`)+
+    (last?term(`<b>$ ${E(d.tests[last.t].cmd)}</b>\n${E(out(d.tests[last.t],s.f))}`):'')+
+    (s.log.length?paper(`<div class="scroll">${tbl(['#','Guess written first','Test','What you saw','Ruled out'],s.log.map((l,i)=>{const b=ids.filter(x=>s.log.slice(0,i).every(q=>out(d.tests[q.t],x)===out(d.tests[q.t],s.f))),g=b.filter(x=>out(d.tests[l.t],x)!==out(d.tests[l.t],s.f));return[i+1,F(l.h).n,d.tests[l.t].n,E(out(d.tests[l.t],s.f)).split('\n')[0],g.map(x=>F(x).n).join(', ')||'nothing new']}))}</div>`,'Your diagnostic log'):'')+
+    (s.log.length&&!s.end?pc('3. Name the fault',`<div class="row">${ids.map(i=>`<button data-a="end" data-v="${i}" ${L.includes(i)?'':'style="opacity:.55"'}>${F(i).n}</button>`).join('')}</div>`):'')},
+  nums:s=>[[s.log.length,'tests run'],[left(s).length,'faults that still fit',left(s).length==1?'ok':'']],
+  say:s=>s.end===s.f?'You named the fault and your log shows how you proved it.':!s.log.length?'A fault is active. You see only what the user reports. Write a guess, then choose the test that can prove it wrong.':left(s).length==1?'Only one fault still fits everything you saw. Name it now.':`${left(s).length} faults still fit: ${left(s).map(i=>F(i).n).join(', ')}. Choose a test that gives a different answer for each of them.`};
+  return p}
+const showFault=(f,t)=>s=>{s.f=f;s.log=t.map(i=>({t:i,h:f}));s.hy='';s.end=''};
+
+function LAB(L){
+  const P=L.parts,S={},seen={},A={};let veil={},timer=0,hide=false;
+  P.forEach(p=>S[p.id]={...p.s});
+  const tabs=[...P.map(p=>[p.id,p.tab]),['results','Results'],['quiz','Quiz']],cur=()=>Math.max(0,tabs.findIndex(t=>'#'+t[0]===location.hash)),val=(x,...a)=>typeof x=='function'?x(...a):x??'';
+  document.body.innerHTML=`<header class="band" style="padding-bottom:0"><div class="in"><div class="top"><h1>Session ${META.n}: ${META.t}</h1><span>${META.co} · Virtual Lab ${L.id}</span><a href="index.html" id="home">All sessions</a></div><nav id="nav" aria-label="Parts of this lab">${tabs.map(t=>`<a href="#${t[0]}">${t[1]}</a>`).join('')}</nav></div></header><main>${P.map((p,k)=>`<section id="s-${p.id}" hidden><div class="band"><div class="in">${k?'':`<p class="aim"><b>Goal of this session:</b> ${META.d}</p>`}<div class="part">${p.part}</div><h2>${p.h}</h2><p>${p.intro}</p></div></div>
+<div class="stage band"><div class="in"><div class="ctl" id="c-${p.id}">${p.c.map((c,i)=>{const id=`${p.id}-${c.k}`;return c.y=='r'||c.y=='v'?`<div><label for="${id}"><b>${c.l}: <i id="${id}-v"></i></b></label><input type="range" id="${id}" data-c="${i}" min="${c.y=='v'?0:c.min}" max="${c.y=='v'?c.v.length-1:c.max}" step="${c.y=='v'?1:c.step}"></div>`:c.y=='o'?`<div class="${c.w||c.o.length>3?'w':''}"><b>${c.l}</b><div class="row">${c.o.map((o,j)=>`<button data-c="${i}" data-j="${j}">${o[1]}</button>`).join('')}</div></div>`:c.y=='t'?`<div><b>${c.l}</b><div class="row"><button data-c="${i}" data-j="1">On</button><button data-c="${i}" data-j="0">Off</button></div></div>`:`<div><label for="${id}"><b>${c.l}</b></label><input type="text" id="${id}" data-c="${i}" spellcheck="false" autocomplete="off"></div>`}).join('')}</div>
+${p.play?`<div class="row play" id="p-${p.id}"><button class="go" data-pl="play">${p.play.name||'Play'}</button><button data-pl="-1">Back</button><button data-pl="1">Next step</button><button data-pl="0">Start again</button><span></span></div>`:''}<div id="v-${p.id}"></div><div class="nums" id="n-${p.id}" aria-live="polite"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="w-${p.id}"></p></div><div class="key"><h3>Remember</h3><p>${p.tip}</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="t-${p.id}">${p.steps.map((q,i)=>`<div class="st"><b>${q.n}</b><div><h3>${q.t}</h3><p>${q.d}</p><button class="go" data-st="${i}">Show this step</button></div><dl><dt>What you see</dt><dd>${val(q.o,{...p.s,...(typeof q.set=='object'?q.set:{})})}</dd><dt>Why</dt><dd>${val(q.w)}</dd>${q.diff?`<dt class="df">Different from the course page</dt><dd>${q.diff}</dd>`:''}</dl>${q.cmd?`<details><summary>Commands for a real network</summary><pre tabindex="0">${E(q.cmd)}</pre></details>`:''}</div>`).join('')}</div></div></div></section>`).join('')}
+<section id="s-results" hidden><div class="band"><div class="in"><h2>Results table</h2><p>${L.resNote||'This is the results table, filled in. Try to fill your own copy first, then compare.'}</p></div></div><div class="stage band"><div class="in"><div class="row play"><button id="hide">Hide the answers</button></div><div id="res"></div></div></div></section>
+<section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check yourself</h2><p>Choose an answer. You see the reason at once.</p></div></div><div class="stage band"><div class="in"><div id="quiz"></div><div id="score" aria-live="polite"></div></div></div></section></main>
+<div class="band plain"><div class="in nx"><button id="prev">Back</button><button class="go" id="next"></button></div></div><div class="tip" id="tip" hidden></div>`;
+  if(window.name==='labview')$('home').hidden=true;
+  function draw(){const p=P[cur()];if(!p)return cur()==P.length?res():quiz();const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
+    SW=$('v-'+p.id).clientWidth||800;PL=[];
+    p.c.forEach((c,i)=>{const e=$(`${p.id}-${c.k}`);if(c.y=='r'||c.y=='v'){e.value=c.y=='v'?c.v.reduce((b,v,j)=>Math.abs(v-s[c.k])<Math.abs(c.v[b]-s[c.k])?j:b,0):s[c.k];const t=c.f?c.f(s[c.k]):N(s[c.k],s[c.k]%1?1:0);$(e.id+'-v').textContent=t;e.setAttribute('aria-valuetext',t)}else if(c.y=='x'){if(document.activeElement!==e)e.value=s[c.k]}else document.querySelectorAll(`#c-${p.id} [data-c="${i}"]`).forEach(b=>b.setAttribute('aria-pressed',c.y=='t'?!!s[c.k]==(b.dataset.j=='1'):c.o[b.dataset.j][0]===s[c.k]))});
+    $('v-'+p.id).innerHTML=p.view(s);const n=val(p.nums,s)||[];$('n-'+p.id).innerHTML=n.map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b>${x[1]}</div>`).join('');$('w-'+p.id).innerHTML=val(p.say,s);
+    if(p.play){const m=p.play.max(s),b=$('p-'+p.id);b.querySelector('span').textContent=`${s[p.play.k]} of ${m}`;b.children[1].disabled=s[p.play.k]<=0;b.children[2].disabled=s[p.play.k]>=m;b.children[0].textContent=timer?'Pause':p.play.name||'Play'}}
+  const stop=()=>{clearInterval(timer);timer=0};
+  function play(p){const s=S[p.id],k=p.play.k;if(timer){stop();return draw()}if(s[k]>=p.play.max(s))s[k]=0;timer=setInterval(()=>{s[k]++;if(s[k]>=p.play.max(s))stop();draw()},p.play.ms||650);draw()}
+  function res(){$('hide').textContent=hide?'Show the answers':'Hide the answers';$('res').innerHTML=L.tables.map((t,k)=>`<div class="res">${t.cap?`<h3>${t.cap}</h3>`:''}<div class="scroll"><table><thead><tr>${t.head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${val(t.rows).map((r,i)=>`<tr data-r="${k}-${i}" class="${hide&&!veil[k+'-'+i]?'veil':''}">${r.map((c,j)=>`<td data-l="${E(t.head[j])}"><span>${c}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}
+  function quiz(){$('quiz').innerHTML=L.quiz.map((q,k)=>{const d=k in A;return`<div class="q"><h3>${q[0]}</h3>${q[1].map((_,j)=>{const i=(j+k+1)%q[1].length;return[q[1][i],i]}).map(([t,i])=>`<button data-q="${k}" data-i="${i}" ${d?'disabled style="opacity:1"':''} class="${d&&i==q[2]?'yes':d&&i==A[k]?'no':''}">${t}</button>`).join('')}${d?`<p><b>${A[k]==q[2]?'Correct.':'Not quite.'}</b> ${q[3]}</p>`:''}</div>`}).join('');const n=Object.keys(A).length,g=L.quiz.filter((q,k)=>A[k]===q[2]).length;$('score').innerHTML=n==L.quiz.length?`${tag(`${g} of ${n} correct`,g==n?'hi':'')}<button id="redo">Try again</button>`:'';
+    if(n==L.quiz.length)try{localStorage.setItem('cnnp-'+L.id,g+'/'+n)}catch{}}
+  function show(){stop();const k=cur();tabs.forEach((t,i)=>{$('s-'+t[0]).hidden=i!=k;const a=$('nav').children[i];i==k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});const a=$('nav').children[k];$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-60;$('prev').style.visibility=k?'visible':'hidden';$('next').textContent=k==tabs.length-1?'Start again':'Next: '+tabs[k+1][1];draw()}
+  addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+  const go=i=>{location.hash=tabs[(i+tabs.length)%tabs.length][0]};
+  document.addEventListener('input',e=>{const p=P[cur()],i=e.target.dataset.c;if(!p||i==null)return;const c=p.c[i];stop();S[p.id][c.k]=c.y=='v'?c.v[+e.target.value]:c.y=='r'?+e.target.value:e.target.value;p.fix?.(S[p.id],c.k);draw()});
+  document.addEventListener('click',e=>{const b=e.target.closest('button'),r=e.target.closest('tr.veil');if(r){veil[r.dataset.r]=1;return res()}if(!b)return;const p=P[cur()],d=b.dataset;
+    if(b.id=='next')return go(cur()+1);if(b.id=='prev')return go(cur()-1);if(b.id=='hide'){hide=!hide;veil={};return res()}if(b.id=='redo'){for(const k in A)delete A[k];return quiz()}
+    if(d.q!=null){A[d.q]=+d.i;quiz();return document.querySelector(`[data-q="${d.q}"]`)?.closest('.q').scrollIntoView({block:'nearest'})}
+    if(!p)return;const s=S[p.id];if(p.play)s[p.play.k]=Math.min(s[p.play.k],p.play.max(s));
+    if(d.c!=null){const c=p.c[d.c];stop();s[c.k]=c.y=='t'?d.j=='1':c.o[d.j][0];p.fix?.(s,c.k);return draw()}
+    if(d.pl){if(d.pl=='play')return play(p);stop();s[p.play.k]=d.pl=='0'?0:Math.max(0,Math.min(p.play.max(s),s[p.play.k]+ +d.pl));return draw()}
+    if(d.a){stop();p.act[d.a](s,d.v);draw();const f=[...document.querySelectorAll(`#v-${p.id} [data-a="${d.a}"]`)].find(x=>x.dataset.v===d.v);return f?.focus({preventScroll:true})}
+    if(d.st!=null){stop();const q=p.steps[d.st];Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,structuredClone(p.s));typeof q.set=='function'?q.set(s):Object.assign(s,q.set);if(q.go)play(p);else draw();$('s-'+p.id).querySelector('.stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+  document.addEventListener('pointermove',e=>{const g=e.target.closest?.('svg[data-p]');if(!g){$('tip').hidden=true;return}const q=PL[g.dataset.p];if(!q)return;const b=g.getBoundingClientRect(),X=(e.clientX-b.left)*q.W/b.width,t=(X-q.L)/q.pw;if(t<0||t>1){$('tip').hidden=true;return}const x=q.inv(t),at=s=>s.p?s.p.reduce((m,a)=>Math.abs(q.px(a[0])-X)<Math.abs(q.px(m[0])-X)?a:m)[1]:s.f(x);
+    g.querySelector('.cur').setAttribute('d',`M${X} ${q.Tp}V${q.Tp+q.ph}`);const T=$('tip');T.innerHTML=`${E(q.o.xl||'x')}: ${E(q.FX(+x.toPrecision(3)))}<br>`+q.o.s.map(s=>`${E(s.n)}: <b>${E(q.FY(+(+at(s)).toPrecision(4)))}</b>`).join('<br>');T.hidden=false;T.style.left=Math.max(4,Math.min(innerWidth-T.offsetWidth-8,e.clientX+14))+'px';T.style.top=Math.max(4,e.clientY-T.offsetHeight-12)+'px'});
+  let w0=0;const ro=new ResizeObserver(()=>{if(Math.abs(innerWidth-w0)>4){w0=innerWidth;if(P[cur()])draw()}});ro.observe(document.body);
+  const start=d=>{if(d?.S)for(const k in d.S)if(S[k])Object.assign(S[k],d.S[k]);show()},H=window.claude?.hot;H?.snapshot?.(()=>({S}));start(H?.data);H?.ready?.(d=>{if(d?.S)start(d)});
+  window.__lab={L,S,P};
+}
+
+/* ===== Lab 8B ===== */
+{
+const DT={d40:['Dead timer 40 s',40000],d4:['Dead timer 4 s',4000],fast:['Fast hello 1 s',1000],bfd:['BFD 150 ms',150]},SZ={s:[6,9,400,'SETU'],l:[200,600,8e5,'Very large']};
+const cv=s=>{const[r,l,n]=SZ[s.z],t=s.th=='a',p=[['notice the failure',DT[s.d][1]],['wait before telling others',t?50:5000],['wait before calculating',t?50:5000],['tell all routers',30],['calculate the paths',l*Math.log2(r)*50/1e6],['write routes into hardware',n*.02]];return{p,t:p.reduce((a,x)=>a+x[1],0)}},ms=v=>v>=1000?(v/1000).toFixed(2)+' s':v>=1?v.toFixed(0)+' ms':v.toFixed(4)+' ms';
+const run=(s,i)=>{const c=cv({...s,z:'s'}),r=rng(i*31+7),h={d40:10000,d4:1000,fast:250,bfd:50}[s.d];return c.t-r()*h};
+const EN={vx:['VXLAN',50],gre:['GRE',24],ip:['IPsec',73]};
+const MS={out:[{a:0,b:1,t:'to 198.51.100.7:443'},{a:1,b:2,t:'now from 203.0.113.9:40001'},{a:2,b:1,t:'answer to :40001',c:COL.c},{a:1,b:0,t:'answer to 10.20.36.87',c:COL.c}],in:[{a:2,b:1,t:'to 203.0.113.9:8080'},{a:1,b:0,t:'for whom?',x:1}],stun:[{a:0,b:1,t:'STUN: “you are :40001”',c:COL.d},{a:3,b:2,t:'STUN: “you are :50002”',c:COL.d},{a:0,b:2,t:'Anna sends and opens her door',x:1},{a:3,b:0,t:'Ben sends, the door is open',c:COL.c},{a:0,b:3,t:'Anna sends again, it arrives',c:COL.c}],sym:[{a:0,b:1,t:'STUN: “you are :40001”',c:COL.d},{a:3,b:2,t:'STUN: “you are :50002”',c:COL.d},{a:0,b:2,t:'sends to Ben from a NEW port :40777',x:1},{a:3,b:1,t:'Ben sends to :40001, door closed',x:1},{a:0,b:3,t:'only through a TURN relay',c:COL.a}]};
+LAB({id:'8B',title:'Convergence, overlays and NAT',sub:'Measuring convergence, and three faults that look like something else',
+parts:[
+{id:'budget',tab:'Time budget',part:'Part 1, steps 1 to 4',h:'A cable breaks. How long until traffic flows again?',
+ intro:'After a failure all routers must notice it and agree on new paths. This is <b>convergence</b>. SETU allows <b>5 seconds</b>. The routers use OSPF. See where the time really goes.',
+ s:{d:'d40',th:'d',z:'s'},c:[O('d','How is the failure noticed?',Object.entries(DT).map(([k,v])=>[k,v[0]]),1),O('th','Waiting times',[['d','Default (5 s)'],['a','Short (50 ms)']]),O('z','Network',[['s','SETU: 6 routers, 400 routes'],['l','200 routers, 800,000 routes']])],
+ view:s=>{const c=cv(s),m=Math.max(...c.p.map(x=>x[1]));return pc('Where the time goes',bars(c.p.map(x=>[x[0],x[1],ms(x[1])+(x[1]==m?' ('+(x[1]/c.t*100).toFixed(0)+'%)':''),x[1]==m?'bad':x[0][0]=='c'?'hi':'']),{pad:120}))+pc('Compared with the limit of 5 s',bars([['needed',c.t,ms(c.t),c.t>5000?'bad':'hi'],['allowed',5000,'5.00 s']]))},
+ nums:s=>{const c=cv(s),x=c.p[4][1];return[[ms(c.t),'total',c.t>5000?'bad':'ok'],[c.t>5000?(c.t/5000).toFixed(1)+'× too slow':(5000/c.t).toFixed(1)+'× faster than needed','compared with 5 s'],[(x/c.t*100).toPrecision(2)+'%','of the time is calculation']]},
+ say:s=>{const c=cv(s),m=c.p.reduce((a,b)=>b[1]>a[1]?b:a);return`The largest part is “${m[0]}” with ${ms(m[1])}. The calculation needs ${ms(c.p[4][1])}. A better algorithm would change nothing.`},
+ tip:'Measure first, then improve the largest part. Here the waiting is the problem, not the calculation.',
+ steps:[
+ {n:'1',t:'All default values',d:'6 routers, 9 links, 400 routes.',set:{},o:'<b>50.04 s</b>. Noticing the failure takes 40 s, which is 80%.',w:'OSPF waits for four missing hello messages, 10 s each.'},
+ {n:'2',t:'How long is the calculation?',d:'Give it as a part of the total.',set:{},o:'<b>0.0012 ms</b>, or 0.0000023% of the total.',w:'Remember this number when somebody wants to buy a faster processor.'},
+ {n:'3',t:'Notice the failure sooner',d:'Try fast hello and then BFD. Then make the waiting times short.',set:{d:'bfd',th:'a'},o:()=>mini(['Setting','Total'],[['Fast hello',{d:'fast',th:'d'}],['BFD',{d:'bfd',th:'d'}],['BFD and short waiting times',{d:'bfd',th:'a'}]].map(([n,x])=>[n,ms(cv({...x,z:'s'}).t)])),w:'BFD sends a small message every 50 ms. Three missing ones mean failure. But the default waiting times alone take 10 s, so BFD is not enough.'},
+ {n:'4',t:'A very large network',d:'200 routers and 800,000 routes, BFD and short waiting times.',set:{d:'bfd',th:'a',z:'l'},o:()=>`<b>${ms(cv({d:'bfd',th:'a',z:'l'}).t)}</b>. Now writing the routes takes 16 s.`,w:'Each route needs about 20 µs. Fewer routes help, so summarisation also makes a network recover faster.'}]},
+{id:'measure',tab:'Measure it',part:'Part 2, steps 1 to 5',h:'Count the lost pings',
+ intro:'A router can say “I am finished” while packets are still lost. So measure what users feel. Send a ping every 0.1 s, break a cable and count the pings without an answer. The three runs are simulated with random timing.',
+ s:{d:'d40',th:'d',r:1},c:[O('d','Timers',[['d40','Default'],['bfd','BFD and short waiting times']]),O('r','Run',[[1,'Run 1'],[2,'Run 2'],[3,'Run 3']])],fix:s=>{s.th=s.d=='bfd'?'a':'d'},
+ view:s=>{const T=[1,2,3].map(i=>run(s,i)),t=T[s.r-1],n=Math.round(t/100),tot=s.d=='bfd'?30:600;return pc(`Run ${s.r}: each square is ${s.d=='bfd'?'one ping':'ten pings'}`,`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(14px,1fr));gap:2px">${range(1,s.d=='bfd'?40:70).map(i=>`<i class="${i>5&&i<=5+(s.d=='bfd'?n:n/10)?'x':'a'}" style="min-height:16px"></i>`).join('')}</div><p style="margin-top:8px">Red: no answer.</p>`)+pc('Three runs',bars(T.map((x,i)=>['run '+(i+1),x,`${Math.round(x/100)} pings = ${(Math.round(x/100)/10).toFixed(1)} s`,i+1==s.r?'hi':'']).concat([['predicted',cv({...s,z:'s'}).t,ms(cv({...s,z:'s'}).t)]]),{pad:170}))+pc('Routes in the backbone',cols(tag('expected: 4'),tag('found: 4','hi'))+'<p>If you find 19 and not 4, your summary routes are missing. No device reports this as an error.</p>')},
+ nums:s=>{const T=[1,2,3].map(i=>run(s,i)).sort((a,b)=>a-b);return[[(Math.round(T[1]/100)/10).toFixed(1)+' s','middle of three runs',T[1]>5000?'bad':'ok'],[ms(cv({...s,z:'s'}).t),'predicted, worst case']]},
+ say:s=>'The measured time is a little shorter than the prediction. The last hello before the failure was already some time ago, so part of the waiting was already over. The prediction is the worst case.',
+ tip:'Convergence time = lost pings × 0.1 s. Take the middle of three runs.',
+ steps:[
+ {n:'1',t:'Start OSPF on six routers',d:'Check that all neighbours are “Full” and that all maps are equal.',set:{},o:'The same database on all six.',w:'Different maps lead to loops.',cmd:'vtysh -c "show ip ospf neighbor"\nvtysh -c "show ip ospf database" | md5sum      # compare on all routers'},
+ {n:'2',t:'Count the routes',d:'Compare with your address plan from Session 13: one for each site.',set:{},o:'<b>4</b> expected. If you find more, look for a missing summary.',w:'A missing summary is not an error message. You must count.',cmd:"vtysh -c 'show ip route ospf' | grep -c '^O'"},
+ {n:'3',t:'Break a link',d:'Ping every 0.1 s and count the lost ones.',set:{},o:()=>`About <b>${Math.round(run({d:'d40',th:'d'},1)/100)} pings</b> lost.`,w:'Pings feel the failure in the same way as users.',cmd:"ping -i 0.1 -D 10.20.48.20 | tee conv.log &\nsleep 5; ip netns exec clab-setu-c1 ip link set eth2 down\nsleep 60; kill %1\ngrep -c 'bytes from' conv.log      # sent minus received = lost"},
+ {n:'4–5',t:'Three times, then with BFD',d:'Take the middle value. Then turn on BFD and short waiting times and draw both.',set:{d:'bfd',th:'a'},o:'<b>About 0.3 s</b> instead of about 45 s.',w:'BFD notices the failure 250 times sooner.',cmd:'vtysh -c "conf t" -c "interface eth2" -c "ip ospf bfd" -c "router ospf" -c "timers throttle spf 50 50 500"'}]},
+{id:'overlay',tab:'Tunnel that half works',part:'Part 3, steps 1 to 4 · Fault Bank',h:'Ping works, but the file never arrives',
+ intro:'An <b>overlay</b> puts each packet inside another packet. The outer headers need space. If the inner packet already has the full 1,500 bytes, the result is too big for the path. A router should then send an <b>ICMP</b> message: “too big, use 1,450”. Some firewalls block this message.',
+ s:{e:'vx',m:1500,i:'on'},c:[O('e','Tunnel',Object.entries(EN).map(([k,v])=>[k,`${v[0]} (+${v[1]})`])),V('m','Inner MTU',[1400,1427,1450,1476,1500],v=>N(v)+' bytes'),O('i','ICMP “too big”',[['on','allowed'],['off','blocked by a firewall']])],
+ view:s=>{const o=EN[s.e][1],t=s.m+o,ok=t<=1500;return paper(strip([['tunnel headers',o,'L3'],['inner packet',s.m,'L7']])+`<div style="margin-top:10px;height:12px;position:relative"><div style="width:${1500/Math.max(t,1500)*100}%;height:6px;background:#111a44"></div></div><p style="margin:0">Space on the path: 1,500 bytes. Needed: <b>${N(t)}</b>.</p>`)+cols(pc('ping, 84 bytes',tag('works','hi')),pc('Connect with TCP',tag('works','hi')),pc('Copy a file',ok?tag('works','hi'):s.i=='on'?tag('short stop, then works','hi')+'<p>The sender hears “too big” and sends smaller packets.</p>':tag('hangs forever','bad')+'<p>It stops at the first full-size packet, always in the same place.</p>'))+pc('Pings of different size, “do not split” set',bars([1300,1350,1399,1422,1448,1472].map(p=>[p+' bytes',p,p+28+o<=1500?'answer':s.i=='on'?'“too big”':'silence',p+28+o<=1500?'hi':'bad']),{max:1600}))},
+ nums:s=>[[N(1500-EN[s.e][1]),'largest inner MTU that fits','ok'],[N(1500-EN[s.e][1]-28),'largest ping size that works']],
+ say:s=>{const ok=s.m+EN[s.e][1]<=1500;return ok?'Every packet fits. All is well.':s.i=='on'?'Large packets are too big, but the router tells the sender. The transfer stops for a moment and then works.':'Large packets disappear and <b>nobody is told</b>. Everything small works, so ping, name lookup and login look healthy. People blame the program.'},
+ tip:'“Small works, large hangs” means an MTU problem. Test with pings of growing size.',
+ steps:[
+ {n:'1',t:'Build a VXLAN tunnel',d:'Leave all MTUs at 1,500. Ping through it.',set:{},o:'Ping works.',w:'A ping has only 84 bytes.',cmd:'ip link add vx0 type vxlan id 42 remote 10.20.48.20 dstport 4789 dev eth1\nip link set vx0 mtu 1500 up; ip addr add 172.31.0.1/24 dev vx0\nping -c2 172.31.0.2'},
+ {n:'2',t:'Copy a file',d:'What happens?',set:{},o:'A short stop, then it works, because ICMP is allowed.',w:'TCP hears “too big, use 1,450” and sends smaller packets.',cmd:'dd if=/dev/zero bs=1M count=20 | nc 172.31.0.2 9000'},
+ {n:'3',t:'Set the right MTU',d:'Calculate it: 1,500 − 50.',set:{m:1450},o:'<b>1,450</b>. Everything works at once.',w:'VXLAN adds 20 (IP) + 8 (UDP) + 8 (VXLAN) + 14 (inner Ethernet) = 50 bytes.',cmd:'ip link set vx0 mtu 1450'},
+ {n:'4',t:'Break it again and block ICMP',d:'Set 1,500 and drop ICMP type 3 code 4.',set:{m:1500,i:'off'},o:'The copy <b>hangs forever</b>. Pings up to 1,422 bytes work and 1,472 bytes do not.',w:'The only message that could explain the problem is blocked.',cmd:'iptables -A FORWARD -p icmp --icmp-type fragmentation-needed -j DROP\nping -M do -s 1422 -c1 172.31.0.2      # works\nping -M do -s 1472 -c1 172.31.0.2      # silence'}]},
+{id:'nat',tab:'NAT',part:'Part 4, steps 1 to 4 · Fault Bank',h:'Why can nobody call me from outside?',
+ intro:'Many computers share one public address with <b>NAT</b>. The router writes a line in its table when somebody <b>inside</b> starts a connection. Without such a line it does not know who should get a packet from outside.',
+ s:{m:'out',c:100,k:9},c:[O('m','What happens?',[['out','Call from inside'],['in','Call from outside'],['stun','Two homes, with STUN'],['sym','Two homes, symmetric NAT']],1),V('c','Connections for each user',[10,50,100,200,500,1000])],fix:s=>{s.k=9},play:{k:'k',max:s=>MS[s.m].length,name:'Play',ms:900},
+ view:s=>{const q=MS[s.m];if(s.k>q.length)s.k=q.length;return lad(s.m=='out'||s.m=='in'?['Inside 10.20.36.87','NAT 203.0.113.9','Server outside']:['Anna','NAT A','NAT B','Ben'],q,s.k)+(s.m=='out'?paper(tbl(['Inside','Outside','Server'],s.k?[['10.20.36.87 : 51000','203.0.113.9 : 40001','198.51.100.7 : 443']]:[]),'Table of the NAT router'):s.m=='in'?paper('<p style="margin:0">The table has no line for this packet, so the router drops it.</p>','Table of the NAT router'):'')+pc('How many users can share one address?',bars([['ports for each user',s.c,N(s.c)],['ports available',64512,'64,512','hi']],{log:1,pad:80})+`<p style="margin-top:8px">64,512 ÷ ${N(s.c)} = <b>${N(Math.floor(64512/s.c))} users</b></p>`)},
+ nums:s=>[[N(Math.floor(64512/s.c)),'users for one public address'],['60,000','table lines at 200 new connections per second, 300 s each']],
+ say:s=>({out:'The first packet from inside makes a line in the table. The answer finds its way back through this line.',in:'Nobody inside started this connection, so there is no line. The packet ends at the NAT router, and the computer inside never hears of it.',stun:'A <b>STUN</b> server tells each side its public address and port. Then both send at the same time. Each packet opens the door on its own side just before the other one arrives.',sym:'A <b>symmetric NAT</b> uses a new port for every destination. The port that STUN saw is not the port that Ben must use. All traffic must go through a relay (TURN).'})[s.m],
+ tip:'NAT opens a door only from inside. This is a side effect and not a firewall rule.',
+ steps:[
+ {n:'1',t:'Go out through NAT',d:'Connect from inside and look at the table.',set:{k:0},go:1,o:'One new line in the table.',w:'The router must remember where to send the answer.',cmd:'iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nconntrack -L'},
+ {n:'2',t:'Come in from outside',d:'Where does the packet stop?',set:{m:'in',k:9},o:'At the <b>NAT router</b>.',w:'No line in the table.',cmd:'nc -vz 203.0.113.9 8080\ntcpdump -n -i eth0 port 8080      # arrives here\ntcpdump -n -i eth1 port 8080      # never arrives here'},
+ {n:'3',t:'How many users?',d:'100 connections for each user.',set:{c:100},o:'<b>645 users</b> and about 60,000 table lines at 200 new connections per second.',w:'65,536 − 1,024 = 64,512 ports. Each connection needs one.'},
+ {n:'4',t:'Two homes, two NATs',d:'Try a direct connection. What would STUN tell each side?',set:{m:'stun',k:9},o:'It fails without help. With STUN it works, but <b>not</b> with symmetric NAT.',w:'Each side knows only its private address. STUN shows the public one.'}]}],
+tables:[{head:['Measurement','Predicted','Measured (simulated)','Why they differ'],rows:()=>{const md=s=>[1,2,3].map(i=>run(s,i)).sort((a,b)=>a-b)[1];return[['Convergence, default timers','50.04 s',(md({d:'d40',th:'d'})/1000).toFixed(1)+' s','The last hello was already some seconds old.'],['Convergence, BFD and short waiting','0.288 s',(md({d:'bfd',th:'a'})/1000).toFixed(1)+' s','Pings every 0.1 s cannot measure more exactly.'],['Routes in the backbone','4','4','No difference if the summaries work.'],['Tunnel: where the copy stops','first full-size packet','first full-size packet','1,500 + 50 bytes do not fit into 1,500.'],['Users for one public address','645','fewer','Some users need more than 100 connections.']]}}],
+quiz:[['OSPF needs 50 s to recover. What do you change first?',['The processor','How the failure is noticed','The cable'],1,'It takes 40 of the 50 s.'],
+['Ping and login work, but large files hang. What do you test?',['Pings of growing size','The DNS server','The keyboard'],0,'It looks like an MTU problem.'],
+['A game console behind NAT cannot be reached from outside. Why?',['It is switched off','The NAT router has no line for this connection','The address is wrong'],1,'Lines are made only from inside.'],
+['Why do fewer routes help after a failure?',['They are prettier','Each route must be written into the hardware','They need no cable'],1,'800,000 routes take 16 s.']]});
+}
+</script></body></html>

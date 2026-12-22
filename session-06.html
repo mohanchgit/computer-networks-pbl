@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Session 6: DNS resolution and web page load analysis</title>
+<meta name="claude:search" content="Interactive simulator that teaches first-time learners how DNS works. Lessons follow the lab: watch a question travel from client to resolver, root, TLD and authoritative server, read six record types, sweep the TTL, change a record and see the old answer live on, then diagnose five injected faults with dig and a hypothesis log. Includes a filled TTL table and a quiz. White text on a cobalt blue stage with yellow marks. Also known as a DNS resolver, cache or propagation demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rubik:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1030);--ink:light-dark(#111a44,#eef1ff);--soft:light-dark(#4a5377,#b4bde6);--line:light-dark(#cfd6f3,#2d3878);--stage:light-dark(#2340d9,#1c33b4);--deep:light-dark(#182ea8,#12227f);--tape:#fff;--tink:#111a44;--mark:#ffd23f;--bad:#ff5a36;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:24px max(5vw,16px)}.in{max-width:1160px;margin:auto}
+h1{font-size:22px;font-weight:600;margin:0 0 12px}h2{font-size:clamp(30px,5vw,46px);line-height:1.08;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h3{font-size:19px;font-weight:600;margin:0 0 6px}p{margin:0 0 10px;max-width:68ch}
+nav{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}
+nav a{flex:none;padding:10px 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500;border:1px solid var(--line)}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section[hidden]{display:none}
+.stage{background:var(--stage);color:#fff}
+button,select,input{font:inherit}button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid #ffffff80;background:transparent;color:#fff;cursor:pointer;font-weight:500;font-size:16px}
+button:hover{background:#ffffff1f}button[aria-pressed=true]{background:#fff;color:var(--tink);border-color:#fff}
+button.go{background:var(--mark);color:var(--tink);border-color:var(--mark);font-weight:600;padding-inline:26px}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}.plain :focus-visible,nav :focus-visible{outline-color:#2340d9}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.row>b{font-weight:500;margin-right:4px;flex-basis:100%;font-size:15px}
+.grp{margin-right:20px}
+input[type=range]{width:100%;accent-color:var(--mark);height:44px;margin:0}
+.tape{background:var(--tape);color:var(--tink);font:700 15px/1 var(--mono);padding:9px 8px;border-radius:3px;display:flex;flex-wrap:wrap;row-gap:4px;border-block:3px dotted #c7cff0}
+.tape i{font-style:normal;min-width:13px;height:23px;display:grid;place-items:center;border-right:1px solid #dfe4f8;padding:0 2px}
+.tape .c{background:var(--mark);font-size:12px}.tape .x{background:var(--bad);color:#fff}.tape .m{border:1px dashed var(--bad);color:#b32b0e}.tape .h{box-shadow:inset 0 -4px var(--mark)}
+.duo{display:grid;grid-template-columns:minmax(0,1.25fr) 90px minmax(0,1fr);gap:16px;align-items:stretch}
+.pc{background:var(--deep);border-radius:10px;padding:16px}.pc h3 small{font-weight:400;font-size:15px;opacity:.85}
+.pc .tape{margin-bottom:6px}.pc .empty{opacity:.85;font-size:15px}
+.wire{position:relative;align-self:center;height:4px;background:#fff}.wire u{position:absolute;top:-10px;left:0;width:30px;height:24px;background:var(--mark);border-radius:3px;opacity:0}
+.wire.out u{animation:go .8s linear}.wire.back u{animation:go .8s linear reverse}@keyframes go{0%{left:0;opacity:1}100%{left:calc(100% - 30px);opacity:1}}
+.code{display:inline-block;font-weight:600;font-size:clamp(22px,3vw,30px);line-height:1.15;padding:8px 14px;border-radius:6px;background:#fff;color:var(--tink);margin:0 8px 8px 0}.code.err{background:var(--bad);color:#1d0700}.code.wait{background:transparent;color:#fff;border:2px dashed #fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,3vw,40px)}
+.lad{list-style:none;margin:10px 0;padding:0;font-size:14px}.lad li{height:27px;position:relative;text-align:center;line-height:20px}
+.lad li::before{content:"";position:absolute;left:0;right:0;bottom:4px;height:2px;background:currentColor}.lad li::after{content:"";position:absolute;bottom:0;border:5px solid transparent}
+.lad .r::after{right:-2px;border-left:9px solid currentColor;border-right:0}.lad .l::after{left:-2px;border-right:9px solid currentColor;border-left:0}
+.lad .s{color:var(--mark);font-weight:600}.lad .off{opacity:.12}
+.ends{display:flex;justify-content:space-between;font-size:15px;font-weight:500;border-bottom:1px solid #ffffff60}
+.big{font-size:clamp(30px,5vw,44px);font-weight:600;line-height:1.1}.nums{display:flex;flex-wrap:wrap;gap:10px 30px;margin:12px 0}.nums div{font-size:15px}.nums .big{font-size:clamp(28px,4vw,40px)}
+.recvs{display:flex;flex-wrap:wrap;gap:6px;max-height:330px;overflow:auto}.recvs .tape{padding:5px}.recvs figure{margin:0}.recvs figcaption{font-size:13px}
+.lab{font-weight:500;margin:14px 0 6px}
+.bars{display:grid;grid-template-columns:64px 1fr;gap:6px 10px;align-items:center;font-size:15px}.bars div{display:flex;align-items:center;gap:8px;white-space:nowrap}.bars s{display:block;height:26px;background:#ffffff70;min-width:2px;flex:none;border-radius:2px}.bars .on s{background:var(--mark)}.bars .on{font-weight:600}
+.plain .two{align-items:start}.key{border-top:3px solid var(--ink);padding-top:12px}
+.nx{display:flex;justify-content:space-between;gap:10px;margin-top:22px}.plain button{color:var(--ink);border-color:var(--soft)}.plain button:hover{background:var(--line)}.plain button.go{color:var(--tink);border-color:var(--mark)}
+.q{margin-bottom:26px}.q button{display:block;width:100%;text-align:left;margin-top:8px;font-weight:400}.q button.yes{background:#fff;color:var(--tink)}.q button.no{background:var(--bad);color:#1d0700;border-color:var(--bad)}.q p{margin-top:8px}
+code{font:500 .92em var(--mono);overflow-wrap:anywhere}footer{font-size:15px;color:var(--soft)}
+@media(max-width:640px){.duo{grid-template-columns:1fr}.wire{width:4px;height:36px;justify-self:center}.wire u{left:-13px;top:0}.wire.out u{animation-name:dn}.wire.back u{animation-name:dn}@keyframes dn{0%{top:-8px;opacity:1}100%{top:20px;opacity:1}}.plain .two{grid-template-columns:1fr}.lad{font-size:13px}.stage .band{padding-block:20px}}
+@media(prefers-reduced-motion:reduce){.wire u{animation:none!important}}
+.part{font-size:16px;color:var(--soft);margin:0 0 6px}
+.steps{border-top:1px solid var(--line)}.steps h2{font-size:clamp(26px,3.6vw,34px)}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1.15fr);gap:8px 22px;padding:22px 0;border-top:1px solid var(--line)}
+.st>b{font-size:34px;line-height:1;font-weight:600}.st h3{margin-bottom:8px}.st dl{margin:0}.st dt{font-weight:600;font-size:15px}.st dd{margin:0 0 10px;max-width:62ch}
+details{grid-column:2/-1}summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+pre{overflow-x:auto;margin:0 0 8px;background:var(--stage);color:#fff;padding:14px;border-radius:8px;font:500 14px/1.6 var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:16px}th{text-align:left;font-weight:600;padding:10px 14px 10px 0;border-bottom:2px solid #fff}td{vertical-align:top;padding:14px 14px 14px 0;border-bottom:1px solid #ffffff50}td:nth-child(2){font-weight:600;font-size:18px;width:32%}td:first-child{width:26%}td small{display:block;font-weight:400;font-size:15px;margin-top:4px}
+.stage a{color:#fff;text-underline-offset:3px}.stage code{font-size:.95em}
+@media(max-width:640px){.st{grid-template-columns:34px minmax(0,1fr)}.st>*{grid-column:2}.st>b{grid-column:1;font-size:28px}thead{display:none}tr{display:block;padding:14px 0;border-bottom:1px solid #ffffff50}td,td:first-child,td:nth-child(2){display:block;width:auto;border:0;padding:3px 0}td:first-child{font-weight:600}td::before{content:attr(data-l)": ";font-weight:400;font-size:15px;opacity:.85}}
+.map{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:clamp(10px,4vw,56px);align-items:center;margin:6px 0 14px}.col{display:grid;gap:10px}
+.nd{background:var(--deep);border:2px solid transparent;border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.nd h3{margin:0 0 2px}.nd.on{background:#fff;color:var(--tink)}.nd.to{border-color:var(--mark)}
+.msg{min-height:42px;font-size:15px;line-height:1.5;margin-bottom:14px;display:block}
+.hops{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:6px 14px;font-size:15px;align-items:center}.hops div{display:flex;align-items:center;gap:8px;white-space:nowrap}.hops s{height:22px;background:var(--mark);border-radius:2px;min-width:3px;flex:none}
+.term{background:#0a1238;margin:0 0 14px;min-height:150px;white-space:pre-wrap;overflow-wrap:anywhere}.term b{color:var(--mark);font-weight:700}.term em{font-style:normal;color:#ffb199;font-weight:700}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:6px 0 16px}.ans{background:var(--deep);border-radius:10px;padding:14px}.ans .code{font-size:clamp(17px,2.3vw,25px);margin:4px 0}.ans p{font-size:15px;margin:0}
+.pop{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;max-width:760px}.pop i{height:26px;border-radius:3px;background:var(--mark)}.pop i.old{background:var(--bad)}
+.rep{font-size:21px;line-height:1.4;font-weight:500;max-width:60ch}
+select{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid #fff;background:#fff;color:#111a44;max-width:100%}
+.scr{overflow-x:auto}.log{min-width:520px;font-size:15px}.stage .log td{width:auto;font-weight:400;font-size:15px;padding:8px 12px 8px 0}.log td:first-child{width:34px!important}
+.all{grid-column:auto}.f5{padding:16px 0;border-top:1px solid var(--line)}
+.pl{display:grid;grid-template-columns:150px 1fr;gap:10px 12px;align-items:center;font-size:15px;margin:12px 0}.pl div{display:flex;align-items:center;white-space:nowrap}.pl s{height:30px;flex:none}.pl em{font-style:normal;font-weight:600;padding-left:8px}
+.k0{background:var(--bad)}.k1{background:var(--mark)}.k2{background:#fff}.k3{background:#8fa4ff}.lg{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px}.lg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-1px}
+.t5 td:nth-child(n){width:auto}.st dd code{font-size:.9em}
+@media(max-width:640px){.map{gap:8px;grid-template-columns:1fr 1fr 1.25fr}.nd{padding:9px;font-size:13px}.nd h3{font-size:15px}.tri{grid-template-columns:1fr}.pl{grid-template-columns:1fr;gap:4px}.hops{grid-template-columns:1fr;gap:2px}.log thead{display:table-header-group}.log tr{display:table-row}.stage .log td{display:table-cell;border-bottom:1px solid #ffffff50}.log td::before{content:none}}
+.thr{grid-template-columns:repeat(3,1fr)}@media(max-width:640px){.stk,.thr{grid-template-columns:1fr;gap:0}}
+</style></head><body>
+<header class="band" style="padding-bottom:0"><div class="in"><div style="display:flex;gap:4px 18px;align-items:baseline;flex-wrap:wrap"><h1>Session 6: DNS resolution and web page load analysis</h1><span style="color:var(--soft)">CO2 · Virtual Lab 4B</span><a href="index.html" id="home" style="margin-left:auto;color:var(--ink)">All sessions</a></div><nav id="nav" aria-label="Lessons"></nav></div></header>
+<main>
+
+<section id="s-chain"><div class="band"><div class="in"><p style="max-width:none;color:var(--soft);font-size:16px;margin-bottom:18px"><b>Goal of this session:</b> Trace the DNS resolution process, examine caching behavior and TTL values, and analyze their impact on web page loading.</p><div class="part">Part 1, steps 1, 2 and 4</div><h2>Follow one question through DNS</h2>
+<p><b>DNS</b> turns a name such as <code>www.setu.local</code> into an address. Your computer asks one helper, the <b>resolver</b>. The resolver asks the other servers for you and keeps the answer in its <b>cache</b> (its memory).</p></div></div>
+<div class="stage band"><div class="in">
+<div class="row" id="who"><b>Who walks the chain?</b></div>
+<div class="map"><div class="nd" id="n-c"><h3>Client</h3><span>your computer</span></div><div class="nd" id="n-r"><h3>Resolver</h3><span id="cache1"></span></div>
+<div class="col"><div class="nd" id="n-root"><h3>Root</h3><span>knows who runs .local</span></div><div class="nd" id="n-tld"><h3>TLD</h3><span>knows who runs setu.local</span></div><div class="nd" id="n-auth"><h3>Authoritative</h3><span>holds the real record</span></div></div></div>
+<div class="tape msg" id="msg1" aria-live="polite"></div>
+<div class="row"><button class="go" id="ask1">Ask for www.setu.local</button><button id="clr1">Empty the cache</button></div>
+<div class="hops" id="hops1"></div>
+<div class="nums" id="n1"></div>
+<div class="two stk"><div><label class="lab" for="r1">Client to resolver and back: <b id="r1v"></b></label><input type="range" id="r1" min="1" max="100"></div><div><label class="lab" for="r2">Resolver to each server and back: <b id="r2v"></b></label><input type="range" id="r2" min="5" max="300" step="5"></div></div>
+</div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why1"></p></div><div class="key"><h3>Remember</h3><p>A <b>cold</b> lookup walks the whole chain. A <b>warm</b> lookup comes from the cache. A <b>referral</b> means "I do not know, but ask this server".</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div class="st"><b>0</b><div><h3>Build the network on your own computer</h3><p>You need this only for the terminal commands. The simulator works without it.</p><button class="go" id="cpsh">Copy the script</button> <span id="cpshs" role="status"></span></div><dl><dt>How</dt><dd>On Ubuntu, run <code>nano dns_lab.sh</code>, paste the script, then save with Ctrl+O and Enter and close with Ctrl+X. Start it with <code>sudo bash dns_lab.sh up</code>.</dd><dt>What it builds</dt><dd>A client, two resolvers, root, TLD, two authoritative servers and a web server. <code>sudo bash dns_lab.sh down</code> removes them.</dd></dl><details><summary>Show dns_lab.sh</summary><pre id="sh" style="max-height:420px;overflow:auto" tabindex="0">#!/bin/bash
+# DNS lab: a small DNS world (root, TLD, two authoritative servers, two resolvers,
+# a web server and a client) inside one Ubuntu computer.
+#
+#   sudo bash dns_lab.sh up            build the network
+#   sudo bash dns_lab.sh part1         the chain, cold and warm, six record types, SOA
+#   sudo bash dns_lab.sh part2 60      change a record with TTL 60 and time the old answer
+#   sudo bash dns_lab.sh baseline      check that everything is healthy
+#   sudo bash dns_lab.sh inject        break one thing at random (it does not say which)
+#   sudo bash dns_lab.sh reveal        show which fault it was
+#   sudo bash dns_lab.sh fix           repair everything
+#   sudo bash dns_lab.sh dig @resolver1 www.setu.local      run dig on the client
+#   sudo bash dns_lab.sh client CMD    run any command on the client (curl, ping ...)
+#   sudo bash dns_lab.sh down          remove the network
+
+[ "$(id -u)" = 0 ] || { echo "Please run:  sudo bash $0 $*"; exit 1; }
+umask 022
+D=/var/cache/bind/dnslab          # BIND may write here, also under AppArmor
+NODES="client resolver1 resolver2 root tld ns1 ns2 web"
+declare -A IP=([client]=10.20.36.87 [resolver1]=10.20.10.53 [resolver2]=10.20.11.53
+  [root]=10.20.1.1 [tld]=10.20.2.1 [ns1]=10.20.3.1 [ns2]=10.20.4.1 [web]=10.20.40.15)
+on(){ local n=$1; shift; ip netns exec dns-$n "$@"; }
+addr(){ echo "${IP[$1]:-$1}"; }
+cdig(){ local a=() x; for x in "$@"; do [[ $x == @* ]] &amp;&amp; x="@$(addr "${x#@}")"; a+=("$x"); done; on client dig "${a[@]}"; }
+field(){ awk -v k="$1" '$0 ~ k {print; exit}'; }
+need_up(){ [ -e /run/netns/dns-client ] || { echo "First run:  sudo bash $0 up"; exit 1; }; }
+
+# ---------- zone files ----------
+# The A record, the AAAA record and any extra lines come from small files in $D
+# so that a change to one record is one line.
+write_zone(){
+  local serial; serial=$(( $(cat $D/serial 2&gt;/dev/null || echo 2026122200) + 1 )); echo $serial &gt; $D/serial
+  cat &gt; $D/setu.zone &lt;&lt;Z
+\$TTL 300
+@        IN SOA ns1.setu.local. admin.setu.local. $serial 3600 900 604800 300
+@        IN NS  ns1.setu.local.
+@        IN NS  ns2.setu.local.
+@        IN A   10.20.40.15
+@        IN MX  10 mail1.setu.local.
+@        IN TXT "v=spf1 mx -all"
+ns1      IN A   10.20.3.1
+ns2      IN A   10.20.4.1
+mail1    IN A   10.20.40.25
+shop     IN CNAME www.setu.local.
+$(cat $D/www.rec)
+$(cat $D/extra.rec 2&gt;/dev/null)
+Z
+}
+healthy_records(){ printf 'www 300 IN A 10.20.40.15\nwww 300 IN AAAA 2001:db8:20:40::15\n' &gt; $D/www.rec; : &gt; $D/extra.rec; }
+reload(){ local n; write_zone; for n in ns1 ns2; do kill -HUP "$(cat $D/$n/named.pid)"; done; sleep 1; }
+
+start_dns(){  # start_dns NODE : start BIND on that node with $D/NODE/named.conf
+  on $1 named -4 -u bind -c $D/$1/named.conf || exit 1
+}
+stop_dns(){ local p; p=$(cat $D/$1/named.pid 2&gt;/dev/null) &amp;&amp; kill $p 2&gt;/dev/null
+  while [ -n "$p" ] &amp;&amp; kill -0 $p 2&gt;/dev/null; do sleep .1; done; }
+conf(){  # conf NODE recursion(yes/no) 'zones'
+  mkdir -p $D/$1
+  cat &gt; $D/$1/named.conf &lt;&lt;C
+options { directory "$D/$1"; pid-file "$D/$1/named.pid"; session-keyfile "$D/$1/session.key";
+  listen-on { ${IP[$1]}; }; listen-on-v6 { none; }; recursion $2; allow-query { any; };
+  dnssec-validation no; querylog yes; notify no; minimal-responses no-auth-recursive; };
+controls { };
+logging { channel q { file "$D/$1/query.log"; print-time iso8601; }; category queries { q; }; };
+$3
+C
+}
+flush(){ local n; for n in ${*:-resolver1 resolver2}; do stop_dns $n; start_dns $n; done; sleep 1
+  # the first question makes BIND fetch the list of root servers, so ask an unrelated one
+  for n in ${*:-resolver1 resolver2}; do cdig @$n . NS +short &gt;/dev/null; done; sleep .3; }
+
+up(){
+  down quiet
+  local miss=""; command -v named &gt;/dev/null || miss="$miss bind9"; command -v dig &gt;/dev/null || miss="$miss dnsutils"
+  command -v curl &gt;/dev/null || miss="$miss curl"; command -v python3 &gt;/dev/null || miss="$miss python3"
+  if [ -n "$miss" ]; then echo "Installing:$miss"; apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $miss &gt;/tmp/dns-lab-install.log 2&gt;&amp;1 || { tail -5 /tmp/dns-lab-install.log; exit 1; }
+    case $miss in *bind9*) systemctl disable --now named &gt;/dev/null 2&gt;&amp;1;; esac; fi
+  mkdir -p $D; healthy_records; write_zone
+  ip netns add dns-switch; ip -n dns-switch link add br0 type bridge; ip -n dns-switch link set br0 up
+  local n d
+  for n in $NODES; do
+    ip netns add dns-$n; ip -n dns-$n link set lo up
+    ip link add v-$n netns dns-switch type veth peer name eth1 netns dns-$n
+    ip -n dns-switch link set v-$n master br0 up
+    ip -n dns-$n addr add ${IP[$n]}/16 dev eth1; ip -n dns-$n link set eth1 up
+    # distance: client to resolver is 5 ms, resolver to every name server is 40 ms
+    case $n in resolver*) d=5;; root|tld|ns*) d=35;; *) d=0;; esac
+    [ $d = 0 ] || on $n tc qdisc add dev eth1 root netem delay ${d}ms || echo "warning: no delay on $n"
+  done
+  ip -n dns-client addr add 2001:db8:20:40::87/64 dev eth1 nodad 2&gt;/dev/null
+  ip -n dns-web addr add 2001:db8:20:40::15/64 dev eth1 nodad 2&gt;/dev/null || echo "warning: no IPv6 on this computer, so the aaaa fault will not slow curl down"
+  printf '. 86400 IN SOA a.root. admin.root. 1 3600 900 604800 300\n. 86400 IN NS a.root.\na.root. 86400 IN A 10.20.1.1\nlocal. 86400 IN NS ns.tld.local.\nns.tld.local. 86400 IN A 10.20.2.1\n' &gt; $D/root.zone
+  printf '$TTL 86400\nlocal. IN SOA ns.tld.local. admin.local. 1 3600 900 604800 300\nlocal. IN NS ns.tld.local.\nns.tld.local. IN A 10.20.2.1\nsetu.local. IN NS ns1.setu.local.\nsetu.local. IN NS ns2.setu.local.\nns1.setu.local. IN A 10.20.3.1\nns2.setu.local. IN A 10.20.4.1\n' &gt; $D/tld.zone
+  printf '. 86400 IN NS a.root.\na.root. 86400 IN A 10.20.1.1\n' &gt; $D/hints
+  local z="zone \"setu.local\" { type primary; file \"$D/setu.zone\"; };"
+  conf root no "zone \".\" { type primary; file \"$D/root.zone\"; };"
+  conf tld  no "zone \"local\" { type primary; file \"$D/tld.zone\"; };"
+  conf ns1 no "$z"; conf ns2 no "$z"
+  for n in resolver1 resolver2; do conf $n yes "zone \".\" { type hint; file \"$D/hints\"; };"; done
+  chown -R bind:bind $D 2&gt;/dev/null
+  for n in root tld ns1 ns2 resolver1 resolver2; do start_dns $n; done
+  local any=0.0.0.0; [ -e /proc/net/if_inet6 ] &amp;&amp; any=::
+  mkdir -p $D/www /etc/netns/dns-client; echo "Hello from web" &gt; $D/www/index.html
+  echo "nameserver 10.20.10.53" &gt; /etc/netns/dns-client/resolv.conf
+  printf '127.0.0.1 localhost\n' &gt; /etc/netns/dns-client/hosts
+  (cd $D/www; on web setsid python3 -m http.server 80 --bind $any &gt;/dev/null 2&gt;&amp;1 &lt;/dev/null &amp;)
+  sleep 1; flush
+  [ "$(cdig @resolver1 www.setu.local +short)" = 10.20.40.15 ] || { echo "The lab did not start correctly."; exit 1; }
+  flush; echo "The DNS lab is up. Next:  sudo bash $0 part1"
+}
+down(){ local n p; for n in $NODES switch; do [ -e /run/netns/dns-$n ] || continue
+    p=$(ip netns pids dns-$n); [ -z "$p" ] || kill $p 2&gt;/dev/null; done; sleep .5
+  for n in $NODES switch; do [ -e /run/netns/dns-$n ] || continue
+    p=$(ip netns pids dns-$n); [ -z "$p" ] || kill -9 $p 2&gt;/dev/null; ip netns del dns-$n; done
+  rm -rf $D /etc/netns/dns-client; [ "$1" = quiet ] || echo "The DNS lab is removed."; }
+
+part1(){
+  flush
+  echo "== 1. dig +trace: follow the referrals yourself =="
+  cdig @resolver1 +trace +nodnssec www.setu.local | grep -v '^$\|^; &lt;&lt;\|global options'
+  echo; echo "== 2. Cold, then warm =="
+  flush; for n in root tld ns1 ns2; do : &gt; $D/$n/query.log; done
+  local c w; c=$(cdig @resolver1 www.setu.local | field 'Query time' | grep -o '[0-9]*'); sleep .2
+  echo "cold: $c ms"; echo "questions the resolver asked:"; cat $D/{root,tld,ns1,ns2}/query.log | sort | sed 's/.*query: /   /'
+  w=$(cdig @resolver1 www.setu.local | field 'Query time' | grep -o '[0-9]*')
+  echo "warm: $w ms"; awk -v c=$c -v w=$w 'BEGIN{printf "ratio: %.1f times\n", c/w}'
+  echo; echo "== 3. Six record types, then SOA =="
+  local n t a; for n in setu.local www.setu.local shop.setu.local; do echo "-- $n"
+    for t in A AAAA CNAME MX NS TXT; do a=$(cdig @resolver1 $n $t +noall +answer | awk '{$1=$3="";print}' | tr -s ' ' | paste -sd';'); printf '   %-6s %s\n' $t "${a:-(none)}"; done; done
+  echo "-- SOA of setu.local (the last number is the negative-cache TTL, in seconds)"; cdig @resolver1 setu.local SOA +short
+}
+part2(){
+  local T=${1:-60} n=t${1:-60} t0 tc a r left
+  echo "$n $T IN A 10.20.40.15" &gt;&gt; $D/extra.rec; reload
+  cdig @resolver2 $n.setu.local +short &gt;/dev/null; t0=$(date +%s)
+  echo "0 s: resolver2 has cached $n.setu.local = 10.20.40.15 with TTL $T"; sleep 10
+  sed -i "s/^$n .*/$n $T IN A 10.20.40.16/" $D/extra.rec; reload; tc=$(date +%s)
+  echo "$((tc-t0)) s: the record is changed to 10.20.40.16"
+  echo "   ns1 says       $(cdig @ns1 $n.setu.local +noall +answer | awk '{print $5, "TTL", $2}')"
+  echo "   resolver1 says $(cdig @resolver1 $n.setu.local +noall +answer | awk '{print $5, "TTL", $2}')   (it had nothing cached)"
+  while :; do r=$(cdig @resolver2 $n.setu.local +noall +answer); a=$(awk '{print $5}' &lt;&lt;&lt;"$r"); left=$(awk '{print $2}' &lt;&lt;&lt;"$r")
+    [ "$a" = 10.20.40.16 ] &amp;&amp; break
+    [ $(( $(date +%s) - ${last:-0} )) -ge $((T/6)) ] &amp;&amp; { last=$(date +%s); echo "$((last-t0)) s: resolver2 still says $a, TTL left $left"; }; sleep .5; done
+  echo "$(( $(date +%s)-t0 )) s: resolver2 now says 10.20.40.16"
+  echo "The old answer lived $(( $(date +%s)-tc )) s after the change."
+}
+web(){ on client curl -s -o /dev/null -m 8 "$@" -w '%{http_code} in %{time_total} s from %{remote_ip}' http://www.setu.local/ || true; echo; }
+baseline(){
+  local n
+  echo "-- www.setu.local A at each server"
+  for n in resolver1 resolver2 ns1 ns2; do cdig @$n www.setu.local +tries=1 +time=2 &gt; $D/o
+    printf '   %-10s %-9s %-22s %s\n' $n "$(grep -o 'status: [A-Z]*' $D/o | cut -c9-)" "flags:$(grep -o 'flags:[a-z ]*' $D/o | head -1 | cut -c7-)" "$(awk '/^www/{print $5, "TTL", $2}' $D/o)"; done
+  echo "-- AAAA:   $(cdig @resolver1 www.setu.local AAAA +short)"
+  echo "-- SOA:    ns1 $(cdig @ns1 setu.local SOA +short +tries=1 | cut -d' ' -f3)   ns2 $(cdig @ns2 setu.local SOA +short +tries=1 | cut -d' ' -f3)"
+  echo "-- web, normal: $(web)"; echo "-- web, IPv4:   $(web -4)"; echo "-- web, IPv6:   $(web -6)"
+}
+FAULTS=(stale negative lame aaaa notdns)
+inject(){
+  fix quiet; local f=${1:-${FAULTS[$((RANDOM % 5))]}}; echo "$f" &gt; $D/.sealed
+  local rep
+  case $f in
+   stale)   sed -i 's/^www 300 IN A .*/www 86400 IN A 10.20.40.14/' $D/www.rec; reload; flush
+            cdig @resolver2 www.setu.local +short &gt;/dev/null
+            sed -i 's/^www 86400 IN A .*/www 86400 IN A 10.20.40.15/' $D/www.rec; reload
+            rep="We moved the web site to a new server, 10.20.40.15. Half the users still see the old one.";;
+   negative) flush; cdig @resolver2 new.setu.local +short &gt;/dev/null; echo 'new 300 IN A 10.20.40.15' &gt;&gt; $D/extra.rec; reload
+            rep="We added new.setu.local. Some users say the name does not exist.";;
+   lame)    stop_dns ns2; conf ns2 no ""; chown -R bind:bind $D/ns2 2&gt;/dev/null; start_dns ns2; sleep .5; flush
+            rep="www.setu.local is unreliable. Sometimes the lookup is slow or fails.";;
+   aaaa)    sed -i 's/2001:db8:20:40::15/2001:db8:20:40::99/' $D/www.rec; reload; flush
+            rep="The site is slow for some users and fast for others.";;
+   notdns)  on web ip addr del 10.20.40.15/16 dev eth1; on web ip -6 addr del 2001:db8:20:40::15/64 dev eth1 2&gt;/dev/null
+            rep="The web site is down. It must be DNS.";;
+   *) echo "Faults: ${FAULTS[*]}"; exit 1;;
+  esac
+  echo "One fault is injected. The user reports:"; echo "   \"$rep\""
+  echo "Start with:  sudo bash $0 dig @resolver1 NAME   and   sudo bash $0 dig @resolver2 NAME"
+}
+fix(){
+  healthy_records; reload
+  if ! grep -q setu.zone $D/ns2/named.conf; then stop_dns ns2
+    conf ns2 no "zone \"setu.local\" { type primary; file \"$D/setu.zone\"; };"; chown -R bind:bind $D/ns2 2&gt;/dev/null; start_dns ns2; fi
+  on web ip addr replace 10.20.40.15/16 dev eth1; on web ip -6 addr replace 2001:db8:20:40::15/64 dev eth1 nodad 2&gt;/dev/null
+  rm -f $D/.sealed; flush; [ "$1" = quiet ] || echo "Everything is repaired. Check it with:  sudo bash $0 baseline"
+}
+c=$1; shift
+case $c in up|down) $c "$@";; part1|part2|baseline|inject|fix) need_up; $c "$@";;
+  reveal) need_up; cat $D/.sealed 2&gt;/dev/null || echo "No fault is injected.";;
+  dig) need_up; cdig "$@";; client) need_up; on client "$@";; web) need_up; web "$@";;
+  *) sed -n '2,14p' "$0" | sed 's/^# \?//';; esac
+</pre></details></div><div id="st-chain"></div></div></div></section>
+
+<section id="s-records" hidden><div class="band"><div class="in"><div class="part">Part 1, step 3</div><h2>Six kinds of record</h2>
+<p>A name can hold different kinds of information. Each kind is a <b>record type</b>. Choose a name and a type, and read the answer that <code>dig</code> prints.</p></div></div>
+<div class="stage band"><div class="in"><div class="row" id="nm"><b>Name</b></div><div class="row" id="ty"><b>Record type</b></div><pre class="term" id="out2" tabindex="0" aria-live="polite"></pre><div class="lab">Which types exist for this name?</div><div class="row" id="have2"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why2"></p></div><div class="key"><h3>Remember</h3><p><b>NOERROR</b> with 0 answers means the name exists, but not with this type. <b>NXDOMAIN</b> means the name itself does not exist. The resolver remembers both kinds of "no".</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-records"></div></div></div></section>
+
+<section id="s-ttl" hidden><div class="band"><div class="in"><div class="part">Part 2, steps 1 and 2</div><h2>How long should an answer be kept?</h2>
+<p>Every record has a <b>TTL</b>, the number of seconds a cache may keep it. A long TTL means fewer questions. It also means that people see the old answer for longer after you change it.</p></div></div>
+<div class="stage band"><div class="in"><label class="lab" for="ttl">TTL: <span class="big" id="ttlv"></span></label><input type="range" id="ttl" min="0" max="10">
+<div class="row" id="ttlp"></div>
+<label class="lab" for="qps">Questions per second: <b id="qpsv"></b></label><input type="range" id="qps" min="1" max="200">
+<div class="nums" id="n3" aria-live="polite"></div>
+<div class="two stk"><div><div class="lab">Answers that come from the cache</div><div class="bars" id="hb"></div></div><div><div class="lab">Longest time the old answer can live</div><div class="bars" id="wb"></div></div></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why3"></p></div><div class="key"><h3>Remember</h3><p><b>Hit ratio</b> is the share of questions answered from the cache: 1 − 1 ÷ (questions per second × TTL). <b>Propagation window</b> is the longest time an old answer can stay after a change. It equals the TTL.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-ttl"></div></div></div></section>
+
+<section id="s-change" hidden><div class="band"><div class="in"><div class="part">Part 2, steps 3 and 4</div><h2>Change a record and watch the old answer</h2>
+<p>Resolver 2 stores the address at 0 seconds. At 10 seconds you change it from <code>10.20.40.15</code> to <code>10.20.40.16</code>. Resolver 1 has not asked yet. Move time forward and compare the answers.</p></div></div>
+<div class="stage band"><div class="in"><div class="row" id="tt"><b>TTL of the record</b></div>
+<label class="lab" for="tm">Time: <span class="big" id="tmv"></span></label><input type="range" id="tm" min="0" max="100"><div class="row"><button class="go" id="play4">Play</button></div>
+<div class="tri" id="v4" aria-live="off"></div>
+<div class="lab" id="popt"></div><div class="pop" id="pop"></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why4"></p></div><div class="key"><h3>Remember</h3><p>You cannot reach into other people's caches. Lower the TTL <b>before</b> a planned change, at least one old TTL earlier. Raise it again afterwards.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-change"></div></div></div></section>
+
+<section id="s-faults" hidden><div class="band"><div class="in"><div class="part">Part 3, steps 1 to 3</div><h2>Find the DNS fault</h2>
+<p>Your partner has broken one thing. You see only what the user reports. Ask both resolvers first. Then write down what you suspect <b>before</b> each test.</p></div></div>
+<div class="stage band"><div class="in"><div class="row"><button class="go" id="inj">Inject a random fault</button><button id="base">Show baseline</button></div>
+<p class="rep" id="rep5"></p>
+<div class="row" id="cm1"><b>First, ask both resolvers</b></div>
+<label class="lab" for="hyp" style="display:block">Then choose what you suspect</label><select id="hyp"></select>
+<div class="row" id="cm2" style="margin-top:12px"><b>And test it</b></div>
+<pre class="term" id="out5" tabindex="0" aria-live="polite"></pre>
+<div class="row" id="dx"><b>Your diagnosis</b></div><div id="ver" aria-live="polite"></div>
+<div class="lab">Your diagnostic log</div><div class="scr"><table class="log"><thead><tr><th>#</th><th>Hypothesis</th><th>Test</th><th>Observation</th></tr></thead><tbody id="log5"></tbody></table></div>
+<div class="row" style="margin:14px 0 0"><button id="cplog">Copy the log</button><span id="cplogs" role="status"></span></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What to do now</h3><p id="why5"></p></div><div class="key"><h3>Remember</h3><p>Always ask "<b>which resolver?</b>" first. If two resolvers disagree, look at caching. If they agree, look at the records. If every address is right, IPv4 and IPv6, the fault is not DNS.</p></div></div></div>
+<div class="band plain steps"><div class="in"><h2>Lab steps</h2><div id="st-faults"></div><h2 style="margin-top:30px">The five faults</h2><p>Open this after you have tried to find them yourself.</p><details class="all"><summary>Show how to tell them apart</summary><div id="five"></div></details></div></div></section>
+
+<section id="s-page-load" hidden><div class="band"><div class="in"><div class="part">The page load tool</div><h2>What DNS adds to a page load</h2>
+<p>To show a page, the browser makes many trips to the server and back. One trip is a <b>round trip</b>. A cold DNS lookup adds one more trip here, before anything else can start.</p></div></div>
+<div class="stage band"><div class="in"><div class="row" id="dn"><b>DNS answer</b></div>
+<div class="two thr"><div><label class="lab" for="ob">Objects on the page: <b id="obv"></b></label><input type="range" id="ob" min="1" max="200"></div><div><label class="lab" for="rt">Round trip: <b id="rtv"></b></label><input type="range" id="rt" min="1" max="400"></div><div><label class="lab" for="bw">Bandwidth: <b id="bwv"></b></label><input type="range" id="bw" min="1" max="500"></div></div>
+<div id="v6"></div><div class="lg"><span><i class="k0"></i>DNS</span><span><i class="k1"></i>Handshakes</span><span><i class="k2"></i>Asking for objects</span><span><i class="k3"></i>Moving the bytes</span></div></div></div>
+<div class="band plain"><div class="in two"><div><h3>What happened</h3><p id="why6"></p></div><div class="key"><h3>Remember</h3><p>More bandwidth shortens only the "moving the bytes" part. A warm DNS answer and fewer round trips shorten the waiting.</p><p>Each object is 25 KB, TLS 1.3 is used and no packets are lost.</p></div></div></div></section>
+
+<section id="s-observations" hidden><div class="band"><div class="in"><h2>Lab observations</h2><p>The TTL table is calculated with the course formula at 50 questions per second, 5 ms to the resolver and 40 ms to each server. If you run the lab yourself, write down your own numbers.</p></div></div>
+<div class="stage band"><div class="in"><table class="t5"><thead><tr><th>TTL</th><th>Hit ratio at 50 q/s</th><th>Propagation window</th><th>Mean latency</th><th>Would you use it for a failover record?</th></tr></thead><tbody id="obs"></tbody></table><div class="row" style="margin:20px 0 0"><button class="go" id="copyobs">Copy the table</button><span id="copied" role="status"></span></div>
+<h3 style="margin-top:34px">What does a long TTL buy?</h3><p class="rep" id="sent"></p>
+<h3 style="margin-top:34px">The other results</h3><table><thead><tr><th>Experiment</th><th>Observed</th><th>Why</th></tr></thead><tbody id="obs2"></tbody></table></div></div></section>
+
+<section id="s-quiz" hidden><div class="band"><div class="in"><h2>Check what you learned</h2><p>Six questions. Choose an answer to see why it is right or wrong.</p></div></div>
+<div class="stage band"><div class="in"><div id="quiz"></div><div class="big" id="score" aria-live="polite"></div></div></div></section>
+</main>
+<div class="band plain"><div class="in"><div class="nx" style="margin:0 0 22px"><button id="prev">Back</button><button class="go" id="next">Next lesson</button></div>
+<footer>Nothing is sent to the internet. The simulator is a model. Results marked "test run" come from BIND 9.18 on a small test network with added delay. The terminal commands use <code>dns_lab.sh</code>, the script that builds this network on Ubuntu.</footer></div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const L=[['chain','The chain'],['records','Record types'],['ttl','TTL'],['change','Change a record'],['faults','Find the fault'],['page-load','Page load'],['observations','Observations'],['quiz','Quiz']];
+let S={v:1,who:'res',r1:5,r2:40,warm:0,last:0,nm:'www',ty:'A',ti:0,qps:50,T:60,tm:0,f:'stale',cnt:{},log:[],out:'',dx:'',hyp:'',dn:1,ob:60,rt:60,bw:20,a:{}};
+const marks=[],pick=(id,opts,get,set)=>{$(id).insertAdjacentHTML('beforeend',opts.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join(''));
+  $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){set(b.dataset.v);draw()}});
+  marks.push(()=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(get(b.dataset.v)))))};
+const slide=(id,key,fn)=>$(id).addEventListener('input',e=>{S[key]=+e.target.value;fn&&fn();draw()});
+const big=a=>a.map(([n,t])=>`<div><div class="big">${n}</div>${t}</div>`).join('');
+const dur=s=>s<120?`${+s.toFixed(0)} s`:s<3600?`${+(s/60).toFixed(1)} min`:`${+(s/3600).toFixed(1)} h`;
+const copy=async(t,out)=>{try{await navigator.clipboard.writeText(t);$(out).textContent='Copied.'}catch{$(out).textContent='Copying is blocked here. Select the text and copy it instead.'}};
+
+/* 1 the chain */
+const Wn='www.setu.local',AD='10.20.40.15';
+let tick=-1,t1=0;const stop1=()=>{clearInterval(t1);tick=-1};
+const HOP=()=>S.who=='me'?[['c','r','Which servers are the root servers?','a.root',S.r1],['c','root',Wn+' ?','I do not know. Ask the .local server',S.r2],['c','tld',Wn+' ?','I do not know. Ask ns1.setu.local',S.r2],['c','auth',Wn+' ?',Wn+' is '+AD+', keep it for 300 s',S.r2]]
+  :S.last=='warm'?[['c','r',Wn+' ?',Wn+' is '+AD+' (from my cache)',S.r1]]
+  :[['c','r',Wn+' ?','',S.r1],['r','root',Wn+' ?','I do not know. Ask the .local server',S.r2],['r','tld',Wn+' ?','I do not know. Ask ns1.setu.local',S.r2],['r','auth',Wn+' ?',Wn+' is '+AD+', keep it for 300 s',S.r2]];
+const NM={c:'Client',r:'Resolver',root:'Root',tld:'TLD',auth:'Authoritative'};
+const msgs=h=>{const m=[];h.forEach((x,i)=>{m.push([x[0],x[1],x[2]]);if(x[3])m.push([x[1],x[0],x[3]])});if(h.length>1&&S.who=='res')m.push(['r','c',Wn+' is '+AD]);return m};
+pick('who',[['res','The resolver (dig)'],['me','You do it yourself (dig +trace)']],v=>v==S.who,v=>{S.who=v;S.last=0;stop1()});
+slide('r1','r1',stop1);slide('r2','r2',stop1);
+function ask(){stop1();S.last=S.who=='me'?'trace':S.warm?'warm':'cold';if(calm){done1();return}
+  tick=0;draw();t1=setInterval(()=>{tick++;if(tick>=msgs(HOP()).length){stop1();done1()}else draw()},900)}
+function done1(){if(S.who=='res')S.warm=1;draw()}
+$('ask1').onclick=ask;$('clr1').onclick=()=>{stop1();S.warm=0;S.last=0;draw()};
+function d1(){const run=tick>=0,h=HOP(),m=msgs(h),cold=S.r1+3*S.r2,now=run?m[tick]:null;
+  for(const k in NM){const e=$('n-'+k);e.classList.toggle('on',!!now&&now[0]==k);e.classList.toggle('to',!!now&&now[1]==k)}
+  $('cache1').textContent=S.warm?'cache: www = '+AD:'cache: empty';
+  $('msg1').textContent=now?`${NM[now[0]]} to ${NM[now[1]]}: ${now[2]}`:S.last?(S.last=='trace'?'You reached the authoritative server yourself.':`The client has its answer: ${AD}`):'No question has been asked yet.';
+  $('r1v').textContent=S.r1+' ms';$('r2v').textContent=S.r2+' ms';$('r1').value=S.r1;$('r2').value=S.r2;
+  const tot=h.reduce((a,x)=>a+x[4],0),seen=run?h.filter((x,i)=>i<=h.findIndex(y=>(y[0]==now[0]&&y[1]==now[1])||(y[1]==now[0]&&y[0]==now[1]))):S.last?h:[];
+  $('hops1').innerHTML=seen.map(x=>`<span>${NM[x[0]]} to ${NM[x[1]]}</span><div><s style="width:calc((100% - 70px)*${x[4]/tot})"></s>${x[4]} ms</div>`).join('');
+  $('n1').innerHTML=S.who=='me'?big([[S.last&&!run?4:'–','questions you sent'],[S.last&&!run?3:'–','servers in the chain'],[S.last&&!run?tot+' ms':'–','in total']])
+    :big([[cold+' ms','cold lookup'],[S.r1+' ms','warm lookup'],[+(cold/S.r1).toFixed(1)+' times','cold ÷ warm']]);
+  $('ask1').textContent=S.who=='me'?'Run dig +trace':S.warm?'Ask again':'Ask for www.setu.local';
+  $('why1').innerHTML=run?'Watch who asks and who answers.':!S.last?(S.who=='me'?'With <code>dig +trace</code> you do the resolver\'s job. Press the button and count the questions.':S.warm?'The cache has the answer now. Ask again and compare the time.':'The cache is empty. Press the yellow button and count how many servers must answer.'):
+   S.last=='trace'?'First you asked your resolver for the list of root servers. Then you asked root, TLD and authoritative yourself. Root and TLD gave <b>referrals</b>. Only the authoritative server gave the address.':
+   S.last=='cold'?`The client asked <b>1</b> question. The resolver asked <b>3</b> and got two referrals and one answer. Time: ${S.r1} + 3 × ${S.r2} = <b>${cold} ms</b>. Now press <b>Ask again</b>.`:
+   `The resolver already knew the answer, so it asked nobody. Time: <b>${S.r1} ms</b> instead of ${cold} ms. That is ${+(cold/S.r1).toFixed(1)} times faster.`}
+
+/* 2 records */
+const Z={apex:['setu.local',{A:['A 10.20.40.15'],MX:['MX 10 mail1.setu.local.'],NS:['NS ns1.setu.local.','NS ns2.setu.local.'],TXT:['TXT "v=spf1 mx -all"'],SOA:['SOA ns1.setu.local. admin.setu.local. 2026122201 3600 900 604800 300']}],
+ www:['www.setu.local',{A:['A 10.20.40.15'],AAAA:['AAAA 2001:db8:20:40::15']}],shop:['shop.setu.local',{CNAME:['CNAME www.setu.local.']}],none:['nothere.setu.local',null]};
+const TY=['A','AAAA','CNAME','MX','NS','TXT','SOA'];
+const TW={A:'<b>A</b> gives the IPv4 address. It is the most common record.',AAAA:'<b>AAAA</b> gives the IPv6 address. Computers with IPv6 usually try it first.',CNAME:'<b>CNAME</b> says "this name is another name for that one".',MX:'<b>MX</b> says which server receives mail for the domain. The lowest number is tried first.',NS:'<b>NS</b> lists the servers that hold the real records of the zone.',TXT:'<b>TXT</b> holds free text. This one says which servers may send mail for the domain.',SOA:'<b>SOA</b> describes the zone. The last number, <b>300</b>, is the negative-cache TTL. A resolver may remember "no" for that many seconds.'};
+pick('nm',Object.entries(Z).map(([k,v])=>[k,v[0]]),v=>v==S.nm,v=>S.nm=v);pick('ty',TY.map(t=>[t,t]),v=>v==S.ty,v=>S.ty=v);
+function d2(){const [n,z]=Z[S.nm],t=S.ty,cn=z&&z.CNAME&&t!='CNAME';let r=z?(z[t]||[]).map(x=>[n,x]):[];
+  if(cn){r=[[n,z.CNAME[0]]];(Z.www[1][t]||[]).forEach(x=>r.push([Wn,x]))}
+  $('out2').innerHTML=`$ dig @resolver1 ${n} ${t}\n\n;; status: <b>${z?'NOERROR':'NXDOMAIN'}</b>, ANSWER: ${r.length}\n\n`+(r.length?r.map(x=>`${x[0]}.  300  IN  ${esc(x[1]).replace(/ 300$/,' <b>300</b>')}`).join('\n'):`;; no answer. The server sent its SOA record instead:\nsetu.local.  300  IN  SOA ns1.setu.local. admin.setu.local. 2026122201 3600 900 604800 <b>300</b>`);
+  $('have2').innerHTML=TY.slice(0,6).map(k=>`<span class="code ${z&&z[k]?'':'wait'}" style="font-size:16px">${k}: ${z&&z[k]?'yes':'no'}</span>`).join('');
+  $('why2').innerHTML=!z?'The name does not exist, so the status is <b>NXDOMAIN</b>. The resolver remembers this for 300 seconds. If you create the name now, people behind this resolver still get "no" until that time ends.':
+   cn?`<code>shop</code> is only another name for <code>www</code>. The answer shows the CNAME first. ${Z.www[1][t]?'Then the resolver looks up www for you.':'www has no '+t+' record, so nothing follows.'} A name with a CNAME cannot have any other record.`:
+   r.length?TW[t]:`The name exists, but it has no ${t} record. This is not an error. ${TW[t]}`}
+
+/* 3 ttl */
+const TL=[30,60,120,210,300,600,1800,3600,14400,43200,86400],TB=[30,300,3600,86400];
+const hit=(T,q=S.qps)=>Math.max(0,1-1/(q*T)),pc=x=>{const p=x*100;return (p>99.9999?p.toFixed(6):p>99.999?p.toFixed(5):p.toFixed(4))+'%'},mean=(T,q=S.qps)=>{const h=hit(T,q);return S0(125*(1-h)+5*h)},S0=x=>(x<5.0001?x.toFixed(5):x<5.002?x.toFixed(4):x.toFixed(3))+' ms';
+slide('ttl','ti',()=>clearInterval(t3));slide('qps','qps');let t3=0;
+pick('ttlp',[...TB.map(T=>[TL.indexOf(T),dur(T)]),[3,'210 s']].sort((a,b)=>a[0]-b[0]),v=>+v==S.ti,v=>{clearInterval(t3);S.ti=+v});
+function d3(){const T=TL[S.ti],q=S.qps,h=hit(T);$('ttl').value=S.ti;$('ttl').setAttribute('aria-valuetext',dur(T));$('qps').value=q;$('ttlv').textContent=T>=120?`${T.toLocaleString('en')} s (${dur(T)})`:T+' s';$('qpsv').textContent=q;
+  $('n3').innerHTML=big([[pc(h),'from the cache'],[dur(T),'propagation window'],[mean(T),'mean latency'],['1 in '+(q*T).toLocaleString('en'),'questions goes to the real server']]);
+  const rows=TB.includes(T)?TB:[...TB,T].sort((a,b)=>a-b),bar=(f,l)=>rows.map(x=>`<span>${dur(x)}</span><div class="${x==T?'on':''}"><s style="width:calc((100% - 96px)*${f(x)})"></s>${l(x)}</div>`).join('');
+  $('hb').innerHTML=bar(x=>hit(x),x=>pc(hit(x)));$('wb').innerHTML=bar(x=>x/86400,x=>dur(x));
+  const up=q*T;$('why3').innerHTML=`In ${dur(T)} the resolver gets ${up.toLocaleString('en')} questions. Only the first one goes to the real server. ${T<=60?'Even this short TTL keeps almost every question away from the real server.':T<=600?'The cache does nearly all the work, and a change reaches everyone in minutes.':'The hit ratio is only a tiny bit better than at 300 s, but a mistake or a failed server now stays visible for up to <b>'+dur(T)+'</b>.'} Compare the two groups of bars: the left bars are almost equal, the right bars are not.`}
+
+/* 4 change */
+let t4=0;const stop4=()=>{clearInterval(t4);$('play4').textContent='Play'};
+pick('tt',[[60,'60 s'],[600,'600 s'],[86400,'86,400 s (24 h)']],v=>+v==S.T,v=>{S.T=+v;S.tm=0;stop4()});
+slide('tm','tm',stop4);
+$('play4').onclick=()=>{if($('play4').textContent=='Stop'){stop4();return}clearInterval(t4);if(S.tm>=100)S.tm=0;$('play4').textContent='Stop';t4=setInterval(()=>{S.tm++;if(S.tm>=100){S.tm=100;stop4()}draw()},90)};
+const clock=()=>{const x=S.tm;return x<=10?x:Math.round(10+(x-10)/90*(S.T+5))};
+function d4(){const t=clock(),T=S.T,ch=t>=10,O='10.20.40.15',N='10.20.40.16',fresh=t<T,left=fresh?T-t:T-(t-T)%T,b=(n,a,p)=>`<div class="ans"><h3>${n}</h3><span class="code ${ch&&a==O?'err':''}">${a}</span><p>${p}</p></div>`;
+  $('tm').value=S.tm;$('tm').setAttribute('aria-valuetext',t+' seconds');$('tmv').textContent=T>3600&&t>7200?(t/3600).toFixed(1)+' h':t+' s';
+  $('v4').innerHTML=b('Authoritative server',ch?N:O,ch?'The record is changed.':'This is the real record.')+b('Resolver 1',ch?N:O,'Had nothing cached, so it asks now.')+b('Resolver 2',fresh?O:N,fresh?`From its cache. TTL left: ${left} s`:'The old answer expired, so it asked again.');
+  const old=Array.from({length:40},(_,i)=>!ch||t<10+T*(i+1)/40),k=old.filter(Boolean).length;
+  $('popt').textContent=ch?`40 other resolvers in the world: ${k} still give the old address`:'40 other resolvers in the world: all give the address from before the change';
+  $('pop').innerHTML=old.map(o=>`<i class="${o&&ch?'old':''}"></i>`).join('');
+  $('why4').innerHTML=!ch?'Both resolvers would give the same address. Nothing is wrong yet. Move time past 10 seconds.':fresh?`The record is correct on the real server, but resolver 2 still gives the old address. It will do so for <b>${left} more seconds</b>. Nothing is broken. Two users can now see two different servers. The other resolvers stored their answers at different times, so they change one by one.`:`Resolver 2 kept the old answer for <b>${(T-10).toLocaleString('en')} seconds</b> after the change. That is the TTL minus the 10 seconds it had already used. The worst case is the full TTL.`}
+
+/* 5 faults */
+const F={stale:{n:'Stale record (old TTL)',r:'We moved the website to a new server, 10.20.40.15. Half the users still see the old one.',N:Wn,ag:'No',ev:'Resolver 2 gives the old address with TTL left. The authoritative servers give the new one.',fix:'Wait for the TTL to end, or flush the resolver if it is yours. Next time, lower the TTL before the change.'},
+ negative:{n:'Negative cache (NXDOMAIN)',r:'We added new.setu.local this morning. Some users say the name does not exist.',N:'new.setu.local',ag:'No',ev:'The record exists on ns1 and ns2, but resolver 2 says NXDOMAIN. Someone asked before the name was created. The last SOA number says how long "no" is kept.',fix:'Wait for the negative TTL, or flush the resolver. Create a name before you tell people about it.'},
+ lame:{n:'Lame delegation',r:'The website is unreliable. The same name works, then fails, then works again.',N:Wn,ag:'Sometimes',ev:'The result depends on which name server the resolver asked. ns1 answers with the aa flag. ns2 is listed as a name server, but it refuses and has no aa flag.',fix:'Load the zone on ns2, or remove ns2 from the NS records in the parent and in the zone.'},
+ aaaa:{n:'Stale AAAA',r:'The website is slow for some users and fast for others.',N:Wn,ag:'Yes',ev:'The A record is right. The AAAA record points to ::99, where no server answers. The real server is ::15.',fix:'Correct or remove the AAAA record. Always test IPv4 and IPv6 separately.'},
+ notdns:{n:'Not DNS at all',r:'The website is down. It must be DNS.',N:Wn,ag:'Yes',ev:'Every server gives the right address, but nothing answers at that address, even without a name.',fix:'Stop looking at DNS. Go to layer 3: check the link, the address and the route of the web server.'}};
+const CM={r1:'dig @resolver1',r2:'dig @resolver2',ns1:'dig @ns1',ns2:'dig @ns2',v6:'dig AAAA',soa:'dig SOA setu.local',ip:'Connect to 10.20.40.15',ip6:'Connect over IPv6'};
+const BASE='-- what a healthy network shows\nresolver1   NOERROR  flags: qr rd ra   10.20.40.15   TTL 300\nresolver2   NOERROR  flags: qr rd ra   10.20.40.15   TTL 300\nns1         NOERROR  flags: qr aa rd   10.20.40.15   TTL 300\nns2         NOERROR  flags: qr aa rd   10.20.40.15   TTL 300\nAAAA        2001:db8:20:40::15\nSOA         last number 300\nweb, IPv4   200 OK\nweb, IPv6   200 OK';
+function run5(c){const f=S.f,N=F[f].N,k=S.cnt[c]=(S.cnt[c]||0)+1,good='10.20.40.15';
+  const dig=(s,st,fl,ttl,a,ms,ty='A')=>[`$ dig @${s} ${N}${ty=='A'?'':' '+ty}\n\n;; status: ${st=='NOERROR'?`<b>${st}</b>`:`<em>${st}</em>`}\n;; flags: ${fl.replace('aa','<b>aa</b>')}\n`+(a?`${N}.  <b>${ttl}</b>  IN  ${ty}  <b>${a}</b>\n`:st=='NXDOMAIN'?`setu.local.  ${ttl}  IN  SOA ns1.setu.local. admin.setu.local. 2026122205 3600 900 604800 <b>300</b>\n`:';; no answer\n')+`;; Query time: ${ms} msec`+(f=='lame'&&s[0]=='r'&&ty=='A'?'\n\n;; the TTL is 1 s here, so the resolver asks a name server every time':''),`${st}${a?', '+a+', TTL '+ttl:''}${s[0]=='n'?(fl.includes('aa')?', aa flag':', no aa flag'):''}`];
+  const T=f=='stale'?86400:f=='lame'?1:300,ra='qr rd ra';
+  if(c=='r1')return f=='lame'&&k%2==0?dig('resolver1','SERVFAIL',ra,0,'',81):dig('resolver1','NOERROR',ra,f=='lame'?T:T-(k-1)*7,good,k>1&&f!='lame'?5:125);
+  if(c=='r2')return f=='stale'?dig('resolver2','NOERROR',ra,61140-(k-1)*7,'10.20.40.14',5):f=='negative'?dig('resolver2','NXDOMAIN',ra,212-(k-1)*7,'',5):f=='lame'&&k%2?dig('resolver2','SERVFAIL',ra,0,'',81):dig('resolver2','NOERROR',ra,f=='lame'?T:T-9-(k-1)*7,good,5+(f=='lame'?120:0));
+  if(c=='ns1')return dig('ns1','NOERROR','qr aa rd',T,good,40);
+  if(c=='ns2')return f=='lame'?dig('ns2','REFUSED','qr rd',0,'',40):dig('ns2','NOERROR','qr aa rd',T,good,40);
+  if(c=='v6')return f=='negative'?[`$ dig @resolver1 ${N} AAAA\n\n;; status: <b>NOERROR</b>, ANSWER: 0\n;; this name has no AAAA record`,'NOERROR, no AAAA record']:dig('resolver1','NOERROR',ra,300,'2001:db8:20:40::'+(f=='aaaa'?'99':'15'),45,'AAAA');
+  if(c=='soa')return ['$ dig @resolver1 setu.local SOA +short\n\nns1.setu.local. admin.setu.local. 2026122205 3600 900 604800 <b>300</b>\n\n;; the last number is the negative-cache TTL, in seconds','negative-cache TTL is 300 s'];
+  if(c=='ip')return f=='notdns'?[`$ ping -c 2 ${good}\n\n2 packets transmitted, <em>0 received, 100% packet loss</em>\n\n$ curl http://${good}/\n<em>Connection timed out</em>`,'no reply from the correct address']:[`$ curl -i http://${good}/\n\n<b>HTTP/1.1 200 OK</b>\nHello from web`,'200 OK from the server address'];
+  return f=='negative'?[`$ curl -6 http://${N}/\n\n;; this name has no IPv6 address to try`,'no IPv6 address for this name']:f=='aaaa'?[`$ curl -6 http://${N}/\n\nTrying [2001:db8:20:40::99]:80\n<em>No server answers at this address</em>`,'nothing answers over IPv6']:f=='notdns'?[`$ curl -6 http://${N}/\n\nTrying [2001:db8:20:40::15]:80\n<em>Connection timed out</em>`,'no reply over IPv6']:[`$ curl -6 http://${N}/\n\n<b>HTTP/1.1 200 OK</b>\nHello from web`,'200 OK over IPv6']}
+const both=()=>S.cnt.r1&&S.cnt.r2;
+const test=c=>{if(S.dx)return;const [o,s]=run5(c);S.out=o;S.log.push([c[0]=='r'&&!S.hyp?'Do the two resolvers agree?':S.hyp?F[S.hyp].n:'',CM[c]+(/dig @|AAAA/.test(CM[c])?' '+F[S.f].N:''),s]);};
+const reset5=f=>{S.f=f;S.cnt={};S.log=[];S.out='';S.dx='';S.hyp=''};
+$('inj').onclick=()=>{const o=Object.keys(F).filter(k=>k!=S.f);reset5(o[Math.floor(Math.random()*o.length)]);draw()};
+$('base').onclick=()=>{S.out=BASE;draw()};
+const cmds=(id,ks)=>{$(id).insertAdjacentHTML('beforeend',ks.map(k=>`<button data-v="${k}">${CM[k]}</button>`).join(''));$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){test(b.dataset.v);draw()}})};
+cmds('cm1',['r1','r2']);cmds('cm2',['ns1','ns2','v6','soa','ip','ip6']);
+$('hyp').innerHTML='<option value="">Choose a hypothesis</option>'+Object.entries(F).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+$('hyp').onchange=e=>{S.hyp=e.target.value;draw()};
+$('dx').insertAdjacentHTML('beforeend',Object.entries(F).map(([k,v])=>`<button data-v="${k}">${v.n}</button>`).join(''));
+$('dx').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){S.dx=b.dataset.v;draw()}});
+const strip=s=>s.replace(/<[^>]+>/g,'');
+$('cplog').onclick=()=>copy(`# DNS diagnostic log\n\nReport: ${F[S.f].r}\n\n| # | Hypothesis (written first) | Test | Observation |\n|---|---|---|---|\n`+S.log.map((l,i)=>`| ${i+1} | ${l[0]} | \`${l[1]}\` | ${l[2]} |`).join('\n')+(S.dx?`\n\nConclusion: ${F[S.dx].n}${S.dx==S.f?' (correct)':` (wrong, the fault was: ${F[S.f].n})`}\nEvidence: ${F[S.f].ev}\nFix: ${F[S.f].fix}`:'')+'\n','cplogs');
+function d5(){const f=F[S.f],b=both();$('rep5').textContent='User report: "'+f.r+'"';$('out5').innerHTML=S.out||'The network is waiting for your first command.';$('hyp').value=S.hyp;$('hyp').disabled=!b||!!S.dx;
+  $('cm1').querySelectorAll('button').forEach(x=>x.disabled=!!S.dx||(b&&!S.hyp));$('cm2').querySelectorAll('button').forEach(x=>x.disabled=!b||!S.hyp||!!S.dx);
+  $('dx').querySelectorAll('button').forEach(x=>{x.disabled=!(S.log.length>2)||!!S.dx;x.setAttribute('aria-pressed',S.dx==x.dataset.v)});
+  $('log5').innerHTML=S.log.map((l,i)=>`<tr><td>${i+1}</td><td>${l[0]}</td><td><code>${l[1]}</code></td><td>${l[2]}</td></tr>`).join('')||'<tr><td></td><td colspan="3">Nothing yet.</td></tr>';
+  $('ver').innerHTML=S.dx?`<span class="code ${S.dx==S.f?'':'err'}">${S.dx==S.f?'Correct':'Not this one'}</span><p>${S.dx==S.f?'':'The fault was: <b>'+f.n+'</b>. '}${f.ev}</p><p><b>Fix:</b> ${f.fix}</p>`:'';
+  $('why5').innerHTML=S.dx?'Read the evidence, then inject another fault. Try to find it with fewer tests.':!S.log.length?'Read the user report. Then run <b>dig @resolver1</b> and <b>dig @resolver2</b>. The other tests open after that.':!b?'Now ask the other resolver.':!S.hyp?'Compare the two answers in your log. Do they agree? Choose what you suspect. This opens the other tests.':S.log.length<3?'Run the test that can prove your suspicion wrong.':'You can test again, change your hypothesis, or give your diagnosis. The authoritative servers (ns1 and ns2) always show what the record really is.'}
+$('five').innerHTML=Object.values(F).map(f=>`<div class="f5"><h3>${f.n}</h3><p>Do the resolvers agree? <b>${f.ag}</b>.</p><p>${f.ev}</p><p><b>Fix:</b> ${f.fix}</p></div>`).join('');
+
+/* 6 page load */
+pick('dn',[[1,'Cold'],[0,'Warm']],v=>+v==S.dn,v=>S.dn=+v);slide('ob','ob');slide('rt','rt');slide('bw','bw');
+function d6(){const x=S.ob*25*1024*8/(S.bw*1e3),R=S.rt,P=[['HTTP/1.1, 1 connection',2,S.ob],['HTTP/1.1, 6 connections',2,Math.ceil(S.ob/6)],['HTTP/2',2,1],['HTTP/3',1,1]].map(p=>[p[0],[S.dn*R,p[1]*R,p[2]*R,x]]),sum=a=>a.reduce((m,y)=>m+y,0),M=Math.max(...P.map(p=>sum(p[1])));
+  for(const k of['ob','rt','bw'])$(k).value=S[k];$('obv').textContent=S.ob;$('rtv').textContent=R+' ms';$('bwv').textContent=S.bw+' Mbit/s';
+  $('v6').innerHTML='<div class="pl">'+P.map(p=>`<span>${p[0]}</span><div>${p[1].map((v,i)=>`<s class="k${i}" style="width:calc((100% - 86px)*${v/M})"></s>`).join('')}<em>${Math.round(sum(p[1])).toLocaleString('en')} ms</em></div>`).join('')+'</div>';
+  const h3=sum(P[3][1]);$('why6').innerHTML=(S.dn?`The cold lookup adds <b>${R} ms</b> to every row. That is ${(R/sum(P[0][1])*100).toFixed(1)}% of the slowest page load and ${(R/h3*100).toFixed(1)}% of the fastest. The better the rest becomes, the more DNS matters.`:'The address was in the cache, so the browser could connect at once. Choose <b>Cold</b> to see the difference.')+` Moving the bytes takes ${Math.round(x)} ms in every row.`}
+
+/* lab steps */
+const go=(...k)=>()=>k.forEach(f=>f()),DL='sudo bash dns_lab.sh ';
+const inject=f=>()=>{reset5(f);draw()};
+const ST={
+chain:[
+['1','Follow the chain with dig +trace','Record every referral: root, TLD and authoritative. Count the queries.','<b>4 queries.</b> The resolver gave the root list. Root referred to .local, TLD referred to setu.local, and ns1 gave the address.','No single server knows every name. Each one knows only who is responsible for the next part of the name.',()=>{S.who='me';ask()},DL+'part1\n# or only this command\n'+DL+'dig @resolver1 +trace +nodnssec www.setu.local\n# on the internet\ndig +trace example.com'],
+['2','Ask twice and compare the time','Empty the cache, ask, then ask again at once.','Test run: <b>120 ms cold, 4 ms warm, 30 times faster</b>. The formula gives 125 ms, 5 ms and 25 times.','The first question makes the resolver ask three servers. The second is answered from its cache. With small numbers, 1 ms changes the ratio a lot.',()=>{stop1();S.who='res';S.warm=0;ask()},DL+'part1\n# look at the "Query time" line\n'+DL+'dig @resolver1 www.setu.local'],
+['4','Put your own times in the tool','Move the two sliders to the times you measured. Compare the ratio with yours.','With 5 ms and 40 ms: <b>5 + 3 × 40 = 125 ms</b> cold, 5 ms warm, 25 times.','If your ratio is much smaller, the resolver probably had part of the chain in its cache already.',()=>{stop1();S.who='res';S.r1=5;S.r2=40;S.last=0;draw()},'# time to the resolver (warm lookup)\n'+DL+'dig @resolver1 www.setu.local | grep "Query time"\n# time to a name server\n'+DL+'dig @ns1 www.setu.local | grep "Query time"']],
+records:[
+['3a','Ask for all six types','Use one name and record which types exist.','For <code>setu.local</code>: <b>A, MX, NS and TXT exist</b>. AAAA and CNAME do not.','A domain name often has mail and name server records. It can never have a CNAME, because it must already have SOA and NS.',()=>{S.nm='apex';S.ty='MX';draw()},'for t in A AAAA CNAME MX NS TXT; do\n  echo "$t:"; '+DL+'dig @resolver1 setu.local $t +short\ndone'],
+['3b','Read the last field of SOA','Ask for SOA and look at the last number.','<b>300</b>. A "no such name" answer is kept for 300 seconds.','This number causes trouble when someone asks for a name before you create it. You will meet it again in Part 3.',()=>{S.nm='apex';S.ty='SOA';draw()},DL+'dig @resolver1 setu.local SOA +short']],
+ttl:[
+['1','Sweep the TTL from 30 s to 24 h','Keep 50 questions per second. Record the hit ratio and the window.','<b>99.9333%, 99.9933%, 99.99944% and 99.999977%</b>. The windows are 30 s, 5 min, 1 h and 24 h.','The resolver misses once per TTL. At 30 s that is already only 1 question in 1,500, so there is little left to gain.',()=>{S.qps=50;let i=0;clearInterval(t3);S.ti=0;draw();t3=setInterval(()=>{if(++i>10)return clearInterval(t3);S.ti=i;draw()},600)},"python3 -c '\nfor T in 30, 300, 3600, 86400:\n    hit = 1 - 1/(50*T)\n    print(T, f\"{hit:.6%}\", f\"{125*(1-hit) + 5*hit:.5f} ms\")'",'A short Python check'],
+['2','Where does the hit ratio pass 99.99%?','Find the first TTL above 99.99% and note its window.','Just above <b>200 s</b>. The course tool moves in steps of 30 s, so you see it first at <b>210 s</b> (99.9905%). The window is 3.5 minutes.','1 ÷ (50 × T) must be smaller than 0.0001, so T must be larger than 200. You do not need hours to get an excellent hit ratio.',()=>{clearInterval(t3);S.qps=50;S.ti=3;draw()},"python3 -c 'print(next(T for T in range(1, 1000) if 50*T > 10000))'",'A short Python check']],
+change:[
+['3a','Change a record with TTL 60','Resolver 2 stores it. Change it 10 seconds later and time the old answer.','Test run: <b>47 s</b> after the change. The TTL had already counted down about 11 s, and BIND asks again about 2 s early for a record that is still in use.','Resolver 2 does not know about the change. It asks again only when its own countdown reaches 0.',()=>{S.T=60;S.tm=0;stop4();draw();$('play4').click()},DL+'part2 60'],
+['3b','Repeat with TTL 600','Do the same with a TTL that is ten times longer.','Test run: <b>587 s</b> after the change. Resolver 1 had the new address at once.','The waiting time grows with the TTL. Nothing else is different.',()=>{S.T=600;S.tm=0;stop4();draw();$('play4').click()},DL+'part2 600'],
+['4','Say what a long TTL buys','Write one sentence with your own numbers.','<b>Going from 30 s to 24 h raises the hit ratio by only 0.067 points and saves 0.08 ms on average, but the old address can live for 24 hours.</b>','The gain is small because the short TTL was already very good. The cost is large because you cannot empty other people\'s caches.',()=>{S.T=86400;S.tm=55;stop4();draw()},'# replace these with your own numbers\nhit ratio at 30 s:      99.9333 %\nhit ratio at 86400 s:   99.999977 %','The numbers in the sentence']],
+faults:[
+['1','Record a baseline, then inject a fault','Save the healthy result first. You need it to see what changed.','All four servers give <b>10.20.40.15</b>. ns1 and ns2 have the <b>aa</b> flag. IPv4 and IPv6 both work.','<code>aa</code> means "authoritative answer". It comes from the server that holds the real record, not from a cache.',()=>{reset5(S.f);S.out=BASE;draw()},DL+'baseline | tee baseline.txt\n'+DL+'inject\n# after your diagnosis\n'+DL+'reveal'],
+['2','Ask both resolvers first','Do they agree? This one comparison removes half of the possible causes.','<b>They disagree:</b> stale record, negative cache, or a lame server. <b>They agree:</b> wrong AAAA, or not DNS.','Each resolver has its own cache. If only one is wrong, the network and the real record are probably fine.',()=>{reset5('stale');test('r1');test('r2');draw()},DL+'dig @resolver1 www.setu.local\n'+DL+'dig @resolver2 www.setu.local'],
+['3','Write the hypothesis before the test','Choose what you suspect, then run the test. The log keeps the order.','A log with one row per test. Use <b>Copy the log</b> and save it as a file.','If you test first, it is easy to believe you knew the answer. A hypothesis written first shows your real reasoning.',()=>{reset5('negative');test('r1');test('r2');S.hyp='negative';test('ns1');test('soa');draw()},'mkdir -p setu/link/diagnostics\nnano setu/link/diagnostics/dns-01.md      # paste the log\ngit add setu/link/diagnostics\ngit commit -m "Diagnostic log: DNS fault 1"\n# then repair and check\n'+DL+'fix\n'+DL+'baseline']]};
+for(const k in ST){$('st-'+k).innerHTML=ST[k].map((x,i)=>`<div class="st"><b>${x[0]}</b><div><h3>${x[1]}</h3><p>${x[2]}</p><button class="go" data-i="${i}">Show this step</button></div><dl><dt>Observation</dt><dd>${x[3]}</dd><dt>Why</dt><dd>${x[4]}</dd></dl><details><summary>${x[7]||'Terminal commands'}</summary><pre>${esc(x[6])}</pre></details></div>`).join('');
+  $('st-'+k).onclick=e=>{const b=e.target.closest('button');if(!b)return;$('s-'+k).querySelector('.stage').scrollIntoView({behavior:calm?'auto':'smooth'});ST[k][b.dataset.i][5]()}}
+
+/* observations */
+const FO={30:'Yes. Users move to the new server in 30 seconds.',300:'Yes, if 5 minutes of failure is acceptable.',3600:'No. Users could be stuck for an hour.',86400:'Never. Users could be stuck for a day.'};
+const OB=TB.map(T=>[T.toLocaleString('en')+' s',pc(hit(T,50)),dur(T),mean(T,50),FO[T]]),OH=['TTL','Hit ratio at 50 q/s','Propagation window','Mean latency','Would you use it for a failover record?'];
+$('obs').innerHTML=OB.map(o=>`<tr>${o.map((c,i)=>`<td data-l="${OH[i]}">${c}</td>`).join('')}</tr>`).join('');
+$('copyobs').onclick=()=>copy([OH,...OB].map(r=>r.join('\t')).join('\n'),'copied');
+$('cpsh').onclick=()=>copy($('sh').textContent,'cpshs');
+$('sent').textContent='Raising the TTL from 30 s to 24 h lifts the hit ratio by 0.067 percentage points and saves 0.08 ms per question on average, but after a failure users can be sent to the dead server for up to 24 hours.';
+const O2=[['Cold and warm lookup','120 ms and 4 ms','Test run. The formula gives 125 ms and 5 ms.','Cold means three more questions, to root, TLD and authoritative.','chain'],['Queries in dig +trace','4','1 for the root list, then root, TLD and authoritative','Each server only knows who to ask next.','chain'],['Record types of setu.local','A, MX, NS, TXT','No AAAA and no CNAME','A zone\'s own name must have NS and SOA, so it cannot have a CNAME.','records'],['Negative-cache TTL','300 s','The last field of SOA','A resolver may keep "no such name" for this long.','records'],['First TTL above 99.99%','just above 200 s','210 s in steps of 30 s. The window is 3.5 min.','50 × TTL must be more than 10,000 questions.','ttl'],['Old answer with TTL 60','47 s','Test run. The change came about 10 s after resolver 2 stored the record.','The cache keeps the record until its countdown ends.','change'],['Old answer with TTL 600','587 s','Test run, same method','Ten times the TTL, about ten times the wait.','change'],['Lame name server with BIND','Correct answer, but 152 ms instead of 116 ms','No SERVFAIL in the test run','BIND got REFUSED from ns2 and tried ns1. A resolver that does not try again gives SERVFAIL, as the simulator shows.','faults']];
+$('obs2').innerHTML=O2.map(o=>`<tr><td data-l="Experiment">${o[0]}</td><td data-l="Observed">${o[1]}<small>${o[2]}</small></td><td data-l="Why">${o[3]} <a href="#${o[4]}">See it</a></td></tr>`).join('');
+
+/* quiz */
+const Q=[['Two users see two different addresses for the same name. What do you do first?',['Restart the web server','Ask both resolvers with dig','Change the record again'],1,'Two resolvers can hold two different cached answers. Two dig commands show it at once.'],
+['In a cold lookup, how many servers does the resolver ask?',['1','3','13'],1,'It asks root, TLD and authoritative. The client asks only the resolver.'],
+['You change a record with TTL 3,600. How long can the old answer live?',['Up to 1 minute','Up to 1 hour','Until you restart the server'],1,'A cache may keep the answer for the full TTL.'],
+['ns1 has the new name, but a resolver says NXDOMAIN. Why?',['The resolver remembers the earlier "no"','The network cable is broken','The A record is wrong'],0,'Someone asked before the name existed. The last SOA number says how long the "no" is kept.'],
+['dig gives the right address, but the site does not open, even by address. What now?',['Clear every DNS cache','Lower the TTL','Leave DNS and check layer 3'],2,'DNS did its job. The fault is in the link, the route or the server.'],
+['You will move a server on Tuesday. The TTL is 24 hours. When do you lower it?',['At least 24 hours before','At the same moment','One day after'],0,'Caches that hold the old record learn about the new TTL only when the old one ends.']];
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(b&&!(b.dataset.q in S.a)){S.a[b.dataset.q]=+b.dataset.i;draw();document.querySelector(`[data-q="${b.dataset.q}"][data-i="${b.dataset.i}"]`).focus()}};
+$('score').onclick=e=>{if(e.target.closest('button')){S.a={};draw()}};
+function d7(){$('quiz').innerHTML=Q.map((q,k)=>{const a=S.a[k],d=k in S.a;return`<div class="q"><h3>${q[0]}</h3>${q[1].map((t,i)=>`<button data-q="${k}" data-i="${i}" class="${d&&i==q[2]?'yes':d&&i==a?'no':''}" aria-disabled="${d}">${t}${d&&i==q[2]?' (correct)':d&&i==a?' (your answer)':''}</button>`).join('')}${d?`<p>${q[3]}</p>`:''}</div>`}).join('');
+  const n=Object.keys(S.a).length,g=Q.filter((q,k)=>S.a[k]===q[2]).length;if(n==6)try{localStorage.setItem('cnnp-4B',g+'/'+n)}catch{}$('score').innerHTML=n<6?`<span style="font-size:18px">${n} of 6 answered</span>`:`You got ${g} of 6 <button style="vertical-align:middle">Try again</button>`}
+
+function draw(){marks.forEach(f=>f());d1();d2();d3();d4();d5();d6();d7()}
+const cur=()=>Math.max(0,L.findIndex(l=>'#'+l[0]==location.hash));
+$('nav').innerHTML=L.map(l=>`<a href="#${l[0]}">${l[1]}</a>`).join('');
+function show(){const k=cur();L.forEach((l,i)=>{$('s-'+l[0]).hidden=i!=k;const a=$('nav').children[i];i==k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});const a=$('nav').children[k];$('nav').scrollLeft=a.offsetLeft-$('nav').offsetLeft-60;$('prev').style.visibility=k?'visible':'hidden';$('next').textContent=k==L.length-1?'Start again':'Next: '+L[k+1][1]}
+addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+$('next').onclick=()=>location.hash=L[(cur()+1)%L.length][0];$('prev').onclick=()=>location.hash=L[cur()-1][0];
+const start=d=>{if(d&&d.v)S={...S,...d};draw();show()},H=window.claude?.hot;H?.snapshot?.(()=>S);start(H?.data);H?.ready?.(d=>{if(d)start(d)});
+}
+</script><script>if(window.name==='labview')document.getElementById('home').hidden=true</script>
+</body></html>
